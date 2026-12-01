@@ -74,6 +74,17 @@ const SECTIONS: { title: string; cards: Card[] }[] = [
     ],
   },
   {
+    title: "Wrapped",
+    cards: [
+      {
+        href: "/internal/wrapped",
+        title: "Wrapped data",
+        description:
+          "Each checked-in hacker's Github, Devpost, team and scavenger hunt data, and who is missing data.",
+      },
+    ],
+  },
+  {
     title: "Sponsors",
     cards: [
       {
