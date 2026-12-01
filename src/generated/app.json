@@ -235,6 +235,16 @@
       "serverGuards": []
     },
     {
+      "auth": "organizer",
+      "dynamic": false,
+      "file": "src/pages/internal/wrapped.tsx",
+      "hasGetServerSideProps": true,
+      "route": "/internal/wrapped",
+      "serverGuards": [
+        "authRedirectOrganizer"
+      ]
+    },
+    {
       "auth": "none-detected",
       "dynamic": false,
       "file": "src/pages/judge.tsx",
@@ -33088,6 +33098,1072 @@
       "path": "teams.submitProject",
       "source": "src/server/api/routers/teams.ts",
       "type": "mutation"
+    },
+    {
+      "auth": "organizer",
+      "errors": [
+        {
+          "code": "UNAUTHORIZED",
+          "httpStatus": 401,
+          "source": "auth middleware"
+        },
+        {
+          "code": "FORBIDDEN",
+          "httpStatus": 403,
+          "message": "User is not an organizer",
+          "source": "auth middleware"
+        },
+        {
+          "code": "BAD_REQUEST",
+          "httpStatus": 400,
+          "source": "input validation (data.zodError populated)"
+        },
+        {
+          "code": "NOT_FOUND",
+          "httpStatus": 404,
+          "source": "handler"
+        },
+        {
+          "code": "INTERNAL_SERVER_ERROR",
+          "httpStatus": 500,
+          "source": "unhandled"
+        }
+      ],
+      "http": "GET /api/trpc/wrapped.hacker?input=<superjson>",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "output": {
+        "anyOf": [
+          {
+            "properties": {
+              "github": {
+                "type": "null"
+              },
+              "profile": {
+                "properties": {
+                  "devpostLink": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "githubLink": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "githubLogin": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "hackerId": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "linkedInLink": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "major": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "const": "Other"
+                      },
+                      {
+                        "const": "Computer Science"
+                      },
+                      {
+                        "const": "Computer Engineering"
+                      },
+                      {
+                        "const": "Software Engineering"
+                      },
+                      {
+                        "const": "Other Engineering Discipline"
+                      },
+                      {
+                        "const": "Information Systems"
+                      },
+                      {
+                        "const": "Information Technology"
+                      },
+                      {
+                        "const": "System Administration"
+                      },
+                      {
+                        "const": "Natural Sciences (Biology, Chemistry, Physics, etc.)"
+                      },
+                      {
+                        "const": "Mathematics/Statistics"
+                      },
+                      {
+                        "const": "Web Development/Web Design"
+                      },
+                      {
+                        "const": "Business Administration"
+                      },
+                      {
+                        "const": "Humanities"
+                      },
+                      {
+                        "const": "Social Science"
+                      },
+                      {
+                        "const": "Fine Arts/Performing Arts"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "school": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "signedInAt": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "format": "date-time",
+                        "type": "string",
+                        "x-superjson": "Date"
+                      }
+                    ]
+                  },
+                  "yearOfStudy": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "const": "1st"
+                      },
+                      {
+                        "const": "2nd"
+                      },
+                      {
+                        "const": "3rd"
+                      },
+                      {
+                        "const": "4th"
+                      },
+                      {
+                        "const": "5th+"
+                      },
+                      {
+                        "const": "N/A"
+                      },
+                      {
+                        "const": "Prefer not to answer"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email",
+                  "hackerId",
+                  "signedInAt",
+                  "school",
+                  "yearOfStudy",
+                  "major",
+                  "githubLink",
+                  "githubLogin",
+                  "devpostLink",
+                  "linkedInLink"
+                ],
+                "type": "object"
+              },
+              "scavenger": {
+                "properties": {
+                  "balance": {
+                    "type": "number"
+                  },
+                  "earned": {
+                    "type": "number"
+                  },
+                  "outOf": {
+                    "type": "number"
+                  },
+                  "percentile": {
+                    "type": "number"
+                  },
+                  "rank": {
+                    "type": "number"
+                  },
+                  "redemptions": {
+                    "items": {
+                      "properties": {
+                        "at": {
+                          "format": "date-time",
+                          "type": "string",
+                          "x-superjson": "Date"
+                        },
+                        "costPoints": {
+                          "type": "number"
+                        },
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "costPoints",
+                        "at"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "scans": {
+                    "items": {
+                      "properties": {
+                        "activityType": {
+                          "enum": [
+                            "attendance",
+                            "win"
+                          ]
+                        },
+                        "at": {
+                          "format": "date-time",
+                          "type": "string",
+                          "x-superjson": "Date"
+                        },
+                        "itemId": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "points": {
+                          "type": "number"
+                        },
+                        "type": {
+                          "enum": [
+                            "meal",
+                            "workshop",
+                            "sponsor_workshop",
+                            "activity",
+                            "bonus"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "itemId",
+                        "name",
+                        "type",
+                        "activityType",
+                        "points",
+                        "at"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "earned",
+                  "balance",
+                  "percentile",
+                  "rank",
+                  "outOf",
+                  "scans",
+                  "redemptions"
+                ],
+                "type": "object"
+              },
+              "team": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "profile",
+              "scavenger",
+              "team",
+              "github"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "github": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "properties": {
+                      "branches": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "contributors": {
+                        "items": {
+                          "properties": {
+                            "commits": {
+                              "type": "number"
+                            },
+                            "key": {
+                              "type": "string"
+                            },
+                            "who": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "who",
+                            "commits"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "hourHistogram": {
+                        "items": {
+                          "type": "number"
+                        },
+                        "type": "array"
+                      },
+                      "mine": {
+                        "items": {
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            },
+                            "branches": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "sha": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "sha",
+                            "message",
+                            "at",
+                            "branches"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "nightOwlCommits": {
+                        "type": "number"
+                      },
+                      "peakHour": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "schedule": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "const": "Night owl"
+                          },
+                          {
+                            "const": "9-to-5"
+                          }
+                        ]
+                      },
+                      "teamCommits": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "mine",
+                      "hourHistogram",
+                      "nightOwlCommits",
+                      "schedule",
+                      "peakHour",
+                      "teamCommits",
+                      "branches",
+                      "contributors"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "profile": {
+                "properties": {
+                  "devpostLink": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "githubLink": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "githubLogin": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "hackerId": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "linkedInLink": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "major": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "const": "Other"
+                      },
+                      {
+                        "const": "Computer Science"
+                      },
+                      {
+                        "const": "Computer Engineering"
+                      },
+                      {
+                        "const": "Software Engineering"
+                      },
+                      {
+                        "const": "Other Engineering Discipline"
+                      },
+                      {
+                        "const": "Information Systems"
+                      },
+                      {
+                        "const": "Information Technology"
+                      },
+                      {
+                        "const": "System Administration"
+                      },
+                      {
+                        "const": "Natural Sciences (Biology, Chemistry, Physics, etc.)"
+                      },
+                      {
+                        "const": "Mathematics/Statistics"
+                      },
+                      {
+                        "const": "Web Development/Web Design"
+                      },
+                      {
+                        "const": "Business Administration"
+                      },
+                      {
+                        "const": "Humanities"
+                      },
+                      {
+                        "const": "Social Science"
+                      },
+                      {
+                        "const": "Fine Arts/Performing Arts"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "school": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "signedInAt": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "format": "date-time",
+                        "type": "string",
+                        "x-superjson": "Date"
+                      }
+                    ]
+                  },
+                  "yearOfStudy": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "const": "1st"
+                      },
+                      {
+                        "const": "2nd"
+                      },
+                      {
+                        "const": "3rd"
+                      },
+                      {
+                        "const": "4th"
+                      },
+                      {
+                        "const": "5th+"
+                      },
+                      {
+                        "const": "N/A"
+                      },
+                      {
+                        "const": "Prefer not to answer"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email",
+                  "hackerId",
+                  "signedInAt",
+                  "school",
+                  "yearOfStudy",
+                  "major",
+                  "githubLink",
+                  "githubLogin",
+                  "devpostLink",
+                  "linkedInLink"
+                ],
+                "type": "object"
+              },
+              "scavenger": {
+                "properties": {
+                  "balance": {
+                    "type": "number"
+                  },
+                  "earned": {
+                    "type": "number"
+                  },
+                  "outOf": {
+                    "type": "number"
+                  },
+                  "percentile": {
+                    "type": "number"
+                  },
+                  "rank": {
+                    "type": "number"
+                  },
+                  "redemptions": {
+                    "items": {
+                      "properties": {
+                        "at": {
+                          "format": "date-time",
+                          "type": "string",
+                          "x-superjson": "Date"
+                        },
+                        "costPoints": {
+                          "type": "number"
+                        },
+                        "id": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "costPoints",
+                        "at"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "scans": {
+                    "items": {
+                      "properties": {
+                        "activityType": {
+                          "enum": [
+                            "attendance",
+                            "win"
+                          ]
+                        },
+                        "at": {
+                          "format": "date-time",
+                          "type": "string",
+                          "x-superjson": "Date"
+                        },
+                        "itemId": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "points": {
+                          "type": "number"
+                        },
+                        "type": {
+                          "enum": [
+                            "meal",
+                            "workshop",
+                            "sponsor_workshop",
+                            "activity",
+                            "bonus"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "itemId",
+                        "name",
+                        "type",
+                        "activityType",
+                        "points",
+                        "at"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "earned",
+                  "balance",
+                  "percentile",
+                  "rank",
+                  "outOf",
+                  "scans",
+                  "redemptions"
+                ],
+                "type": "object"
+              },
+              "team": {
+                "properties": {
+                  "commitLogPulled": {
+                    "type": "boolean"
+                  },
+                  "devpostUrl": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "githubUrl": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "importFlags": {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "linkedHere": {
+                              "type": "boolean"
+                            },
+                            "name": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "otherProjects": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "rawId": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "const": "duplicate"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "rawId",
+                            "name",
+                            "otherProjects",
+                            "linkedHere"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "members": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "reason": {
+                              "const": "not_hacker"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "members"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "matched": {
+                              "type": "number"
+                            },
+                            "reason": {
+                              "const": "incorrect_team_size"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "matched"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  "memberDevpostUsernames": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sponsorPicks": {
+                    "items": {
+                      "properties": {
+                        "place": {
+                          "type": "number"
+                        },
+                        "sponsor": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "sponsor",
+                        "place"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "submissionStatus": {
+                    "enum": [
+                      "draft",
+                      "submitted",
+                      "late"
+                    ]
+                  },
+                  "submittedAt": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "format": "date-time",
+                        "type": "string",
+                        "x-superjson": "Date"
+                      }
+                    ]
+                  },
+                  "teammates": {
+                    "items": {
+                      "properties": {
+                        "checkedIn": {
+                          "type": "boolean"
+                        },
+                        "hackerId": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "hackerId",
+                        "checkedIn"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "techStack": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "tracks": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "submissionStatus",
+                  "submittedAt",
+                  "devpostUrl",
+                  "githubUrl",
+                  "commitLogPulled",
+                  "techStack",
+                  "memberDevpostUsernames",
+                  "importFlags",
+                  "tracks",
+                  "sponsorPicks",
+                  "teammates"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "profile",
+              "scavenger",
+              "team",
+              "github"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "path": "wrapped.hacker",
+      "source": "src/server/api/routers/wrapped.ts",
+      "type": "query"
+    },
+    {
+      "auth": "organizer",
+      "errors": [
+        {
+          "code": "UNAUTHORIZED",
+          "httpStatus": 401,
+          "source": "auth middleware"
+        },
+        {
+          "code": "FORBIDDEN",
+          "httpStatus": 403,
+          "message": "User is not an organizer",
+          "source": "auth middleware"
+        },
+        {
+          "code": "INTERNAL_SERVER_ERROR",
+          "httpStatus": 500,
+          "source": "unhandled"
+        }
+      ],
+      "http": "GET /api/trpc/wrapped.hackers?input=<superjson>",
+      "input": null,
+      "output": {
+        "items": {
+          "properties": {
+            "earned": {
+              "type": "number"
+            },
+            "email": {
+              "type": "string"
+            },
+            "flags": {
+              "items": {
+                "enum": [
+                  "no_application",
+                  "no_team",
+                  "not_submitted",
+                  "no_github_url",
+                  "log_not_pulled",
+                  "no_github_username",
+                  "no_commits",
+                  "no_devpost_url",
+                  "no_scans"
+                ]
+              },
+              "type": "array"
+            },
+            "hackerId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "percentile": {
+              "type": "number"
+            },
+            "teamName": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "email",
+            "hackerId",
+            "teamName",
+            "earned",
+            "percentile",
+            "flags"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "path": "wrapped.hackers",
+      "source": "src/server/api/routers/wrapped.ts",
+      "type": "query"
     }
   ],
   "version": 1,
