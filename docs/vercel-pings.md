@@ -4,6 +4,15 @@ The organizer run-of-show reminders and Auto-Ping (mentors, volunteers, judges) 
 
 The code: `src/pages/api/cron/pings.ts` (the route), `src/server/slack/pings-cron.ts` (the rules), `src/server/slack/organizer-run.ts` and `src/server/slack/auto-ping-run.ts` (the two syncs, shared with the CLIs), `vercel.json` (the schedule).
 
+**Off between events.** The schedule was removed from `vercel.json` after HW13 (Dec 2026) so Vercel stops calling these routes and the database can sleep. Before the next event, add this back to `vercel.json`:
+
+```json
+"crons": [
+  { "path": "/api/cron/pings", "schedule": "* * * * *" },
+  { "path": "/api/cron/external-judges", "schedule": "*/5 * * * *" }
+]
+```
+
 ## The switch: PINGS_CRON
 
 | Value | What it does |
