@@ -2,7 +2,7 @@
 
 Go through each line, tick it when it works, and write what broke next to it. Each line says where to try it and what should happen.
 
-**Where:** your server http://localhost:3013, or the public link https://desktop-h6d0rg9.tailc07d02.ts.net. Sign in as an organizer with /api/dev/login?key=snap-local.
+**Where:** your server http://localhost:3013, or the public link your own public link (for example from `tailscale funnel 3013`). Sign in as an organizer with /api/dev/login?key=<DEV_LOGIN_KEY from your .env>.
 
 **Notifications locally:** Slack DMs and emails don't really send on :3013 (no Slack token, invites in dry mode). To test real Slack DMs, use the Vercel preview or production once their database is migrated (0059 to 0063).
 

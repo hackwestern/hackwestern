@@ -17,7 +17,8 @@ import {
   type PingSweep,
 } from "~/server/slack/sponsor-lead-pings";
 
-export const config = { maxDuration: 300 };
+// Hobby plan caps functions at 60 s. Back to 300 when the team goes Pro for the event.
+export const config = { maxDuration: 60 };
 
 /** Log a lead-ping sweep only when it did something (it runs every minute). */
 function logLeadPings(sweep: PingSweep): void {

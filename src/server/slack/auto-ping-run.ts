@@ -61,7 +61,6 @@ const TABS = {
   queue: "Queue",
   planned: "Planned messages",
 } as const;
-const DEFAULT_TEST_EMAIL = "jazz.gu2004@gmail.com";
 
 type Config = Record<string, string | undefined>;
 
@@ -594,8 +593,8 @@ export async function runAutoPing(
 
   if (mode.startsWith("--send-test=")) {
     const unit = findUnit(data, mode.slice("--send-test=".length));
-    const testEmail =
-      setting(config.AUTO_PING_TEST_EMAIL) ?? DEFAULT_TEST_EMAIL;
+    const testEmail = setting(config.AUTO_PING_TEST_EMAIL);
+    if (!testEmail) throw new Error("Set AUTO_PING_TEST_EMAIL");
     const user = await slack.lookup(testEmail);
     if (!user) throw new Error(copy.errors.noTestRecipient(testEmail));
     const channel = await slack.openDm(user);
