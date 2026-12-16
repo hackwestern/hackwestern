@@ -6,6 +6,14 @@ export interface SendEmailOptions {
   from?: string;
   replyTo?: string;
   headers?: Record<string, string>;
+  attachments?: EmailFile[];
+  inlineImages?: (EmailFile & { contentId: string })[];
+}
+
+export interface EmailFile {
+  filename: string;
+  contentType: string;
+  base64: string;
 }
 
 export interface SendEmailResult {
@@ -110,6 +118,25 @@ export async function sendViaMailjet(
             TextPart: options.text ?? options.html.replace(/<[^>]*>?/gm, ""),
             ...(options.replyTo ? { ReplyTo: { Email: options.replyTo } } : {}),
             ...(options.headers ? { Headers: options.headers } : {}),
+            ...(options.attachments
+              ? {
+                  Attachments: options.attachments.map((a) => ({
+                    ContentType: a.contentType,
+                    Filename: a.filename,
+                    Base64Content: a.base64,
+                  })),
+                }
+              : {}),
+            ...(options.inlineImages
+              ? {
+                  InlinedAttachments: options.inlineImages.map((a) => ({
+                    ContentType: a.contentType,
+                    Filename: a.filename,
+                    ContentID: a.contentId,
+                    Base64Content: a.base64,
+                  })),
+                }
+              : {}),
           },
         ],
       }),
