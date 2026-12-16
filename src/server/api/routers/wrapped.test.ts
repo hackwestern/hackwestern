@@ -161,4 +161,36 @@ describe("wrapped router", () => {
       commits: 2,
     });
   });
+
+  test("mine returns the signed-in hacker's wrapped without import flags", async () => {
+    const session = await mockSession(db);
+    const teamId = faker.string.alphanumeric(12);
+    await db.insert(teams).values({
+      id: teamId,
+      name: "Own Wrapped",
+      joinCode: faker.string.alphanumeric(6),
+      importFlags: [{ reason: "incorrect_team_size", matched: 1 }],
+    });
+    await db.update(users).set({ teamId }).where(eq(users.id, session.user.id));
+    await db.insert(scavengerHuntScans).values({
+      userId: session.user.id,
+      scannerId: session.user.id,
+      itemId: CHECK_IN_ITEM_ID,
+    });
+    const hacker = createCaller(createInnerTRPCContext({ session }));
+
+    expect(await hacker.wrapped.checkedIn()).toBe(true);
+    const mine = await hacker.wrapped.mine();
+    expect(mine.profile.id).toBe(session.user.id);
+    expect(mine.team?.name).toBe("Own Wrapped");
+    expect(mine.team?.importFlags).toEqual([]);
+  });
+
+  test("mine is NOT_FOUND for a hacker who did not check in", async () => {
+    const hacker = createCaller(
+      createInnerTRPCContext({ session: await mockSession(db) }),
+    );
+    expect(await hacker.wrapped.checkedIn()).toBe(false);
+    await expect(hacker.wrapped.mine()).rejects.toThrow("NOT_FOUND");
+  });
 });

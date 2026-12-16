@@ -43,7 +43,7 @@ function WrappedPreview({ userId }: { userId: string }) {
       <WrappedSlides
         data={q.data}
         view={view}
-        portalHref="/dashboard?wrapped=1"
+        portalHref="/live?wrapped=1"
         showAttachment
       />
     </div>
