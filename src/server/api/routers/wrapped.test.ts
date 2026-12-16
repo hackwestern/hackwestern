@@ -1,12 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { faker } from "@faker-js/faker";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "~/server/db";
 import { createCaller } from "~/server/api/root";
 import { createInnerTRPCContext } from "~/server/api/trpc";
 import {
   applications,
-  dayOfRegistrations,
   scavengerHuntItems,
   scavengerHuntScans,
   sponsorFinalPicks,
@@ -17,6 +16,7 @@ import {
 } from "~/server/db/schema";
 import { mockOrganizerSession, mockSession } from "~/server/auth";
 import { ApplicationSeeder } from "~/server/db/seed/applicationSeeder";
+import { CHECK_IN_ITEM_ID } from "~/lib/wrapped";
 
 const organizer = createCaller(
   createInnerTRPCContext({ session: await mockOrganizerSession(db) }),
@@ -32,6 +32,20 @@ const commit = (login: string | null, sha: string) => ({
   branches: ["main"],
 });
 
+await db
+  .insert(scavengerHuntItems)
+  .values({
+    id: CHECK_IN_ITEM_ID,
+    name: "Check-in",
+    type: "bonus",
+    startsAt: new Date(),
+    endsAt: new Date(),
+  })
+  .onConflictDoNothing();
+await db.execute(
+  sql`select setval(pg_get_serial_sequence('scavenger_hunt_item', 'id'), (select max(id) from scavenger_hunt_item))`,
+);
+
 async function checkedInHacker(teamId: string | null, github: string) {
   const { user } = await mockSession(db);
   await db.update(users).set({ teamId }).where(eq(users.id, user.id));
@@ -40,9 +54,11 @@ async function checkedInHacker(teamId: string | null, github: string) {
     userId: user.id,
     githubLink: github,
   });
-  await db
-    .insert(dayOfRegistrations)
-    .values({ userId: user.id, signedInAt: new Date(), approved: true });
+  await db.insert(scavengerHuntScans).values({
+    userId: user.id,
+    scannerId: user.id,
+    itemId: CHECK_IN_ITEM_ID,
+  });
   return user.id;
 }
 
@@ -106,6 +122,7 @@ describe("wrapped router", () => {
 
     const detail = await organizer.wrapped.hacker({ userId: alice });
     expect(detail.scavenger.scans).toMatchObject([
+      { itemId: CHECK_IN_ITEM_ID },
       { type: "meal", activityType: "attendance", points: 5 },
     ]);
     expect(detail.team).toMatchObject({

@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   createTRPCRouter,
@@ -8,7 +8,6 @@ import {
 import { db, extractRows } from "~/server/db";
 import {
   applications,
-  dayOfRegistrations,
   scavengerHuntItems,
   scavengerHuntRedemptions,
   scavengerHuntRewards,
@@ -20,6 +19,7 @@ import {
   users,
 } from "~/server/db/schema";
 import {
+  CHECK_IN_ITEM_ID,
   commitHours,
   commitsBy,
   githubLogin,
@@ -27,10 +27,19 @@ import {
   percentile,
 } from "~/lib/wrapped";
 
-const checkedIn = and(
-  eq(dayOfRegistrations.userId, users.id),
-  isNotNull(dayOfRegistrations.signedInAt),
-);
+// Check-ins were tracked through a scavenger hunt check-in item.
+const checkIns = db
+  .select({
+    userId: scavengerHuntScans.userId,
+    signedInAt: sql<Date>`min(${scavengerHuntScans.createdAt})`
+      .mapWith(scavengerHuntScans.createdAt)
+      .as("signed_in_at"),
+  })
+  .from(scavengerHuntScans)
+  .where(eq(scavengerHuntScans.itemId, CHECK_IN_ITEM_ID))
+  .groupBy(scavengerHuntScans.userId)
+  .as("check_ins");
+const checkedIn = eq(checkIns.userId, users.id);
 
 const displayName = (u: {
   firstName: string | null;
@@ -46,7 +55,7 @@ async function earnedOfCheckedIn(): Promise<number[]> {
   const rows = await db
     .select({ earned: users.scavengerHuntEarned })
     .from(users)
-    .innerJoin(dayOfRegistrations, checkedIn);
+    .innerJoin(checkIns, checkedIn);
   return rows.map((r) => r.earned ?? 0);
 }
 
@@ -67,7 +76,7 @@ export const wrappedRouter = createTRPCRouter({
         githubLink: applications.githubLink,
       })
       .from(users)
-      .innerJoin(dayOfRegistrations, checkedIn)
+      .innerJoin(checkIns, checkedIn)
       .leftJoin(applications, eq(applications.userId, users.id));
 
     const ids = rows.map((r) => r.id);
@@ -107,7 +116,12 @@ export const wrappedRouter = createTRPCRouter({
         ? db
             .select({ userId: scavengerHuntScans.userId, n: count() })
             .from(scavengerHuntScans)
-            .where(inArray(scavengerHuntScans.userId, ids))
+            .where(
+              and(
+                inArray(scavengerHuntScans.userId, ids),
+                ne(scavengerHuntScans.itemId, CHECK_IN_ITEM_ID),
+              ),
+            )
             .groupBy(scavengerHuntScans.userId)
         : [],
     ]);
@@ -160,7 +174,7 @@ export const wrappedRouter = createTRPCRouter({
           teamId: users.teamId,
           earned: users.scavengerHuntEarned,
           balance: users.scavengerHuntBalance,
-          signedInAt: dayOfRegistrations.signedInAt,
+          signedInAt: checkIns.signedInAt,
           firstName: applications.firstName,
           lastName: applications.lastName,
           school: applications.school,
@@ -172,7 +186,7 @@ export const wrappedRouter = createTRPCRouter({
           linkedInLink: applications.linkedInLink,
         })
         .from(users)
-        .innerJoin(dayOfRegistrations, checkedIn)
+        .innerJoin(checkIns, checkedIn)
         .leftJoin(applications, eq(applications.userId, users.id))
         .where(eq(users.id, input.userId));
       if (!row) throw new TRPCError({ code: "NOT_FOUND" });
@@ -250,11 +264,11 @@ export const wrappedRouter = createTRPCRouter({
             hackerId: users.hackerId,
             firstName: applications.firstName,
             lastName: applications.lastName,
-            signedInAt: dayOfRegistrations.signedInAt,
+            signedInAt: checkIns.signedInAt,
           })
           .from(users)
           .leftJoin(applications, eq(applications.userId, users.id))
-          .leftJoin(dayOfRegistrations, eq(dayOfRegistrations.userId, users.id))
+          .leftJoin(checkIns, checkedIn)
           .where(eq(users.teamId, team.id)),
         db
           .select({ track: teamTracks.track })
