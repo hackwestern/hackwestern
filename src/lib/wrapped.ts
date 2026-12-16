@@ -14,6 +14,8 @@ export const MISSING_FLAGS = {
 
 export type MissingFlag = keyof typeof MISSING_FLAGS;
 
+export const CHECK_IN_ITEM_ID = 1;
+
 export const ITEM_TYPE_LABELS = {
   meal: "Meals",
   workshop: "Workshops",
