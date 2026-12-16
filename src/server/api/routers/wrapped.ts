@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   createTRPCRouter,
   protectedOrganizerProcedure,
+  protectedProcedure,
 } from "~/server/api/trpc";
 import { db, extractRows } from "~/server/db";
 import {
@@ -57,6 +58,224 @@ async function earnedOfCheckedIn(): Promise<number[]> {
     .from(users)
     .innerJoin(checkIns, checkedIn);
   return rows.map((r) => r.earned ?? 0);
+}
+
+/** All wrapped data for a hacker. */
+async function wrappedData(userId: string) {
+  const [row] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      hackerId: users.hackerId,
+      teamId: users.teamId,
+      earned: users.scavengerHuntEarned,
+      balance: users.scavengerHuntBalance,
+      signedInAt: checkIns.signedInAt,
+      firstName: applications.firstName,
+      lastName: applications.lastName,
+      school: applications.school,
+      schoolOther: applications.schoolOther,
+      yearOfStudy: applications.yearOfStudy,
+      major: applications.major,
+      githubLink: applications.githubLink,
+      devpostLink: applications.devpostLink,
+      linkedInLink: applications.linkedInLink,
+      horseId: applications.horseId,
+    })
+    .from(users)
+    .innerJoin(checkIns, checkedIn)
+    .leftJoin(applications, eq(applications.userId, users.id))
+    .where(eq(users.id, userId));
+  if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+
+  const [scans, redemptions, allEarned, team, [before]] = await Promise.all([
+    db
+      .select({
+        itemId: scavengerHuntItems.id,
+        name: scavengerHuntItems.name,
+        type: scavengerHuntItems.type,
+        activityType: scavengerHuntScans.activityType,
+        points: sql<number>`case when ${scavengerHuntScans.activityType} = 'win' then coalesce(${scavengerHuntItems.winPoints}, 0) else ${scavengerHuntItems.points} end`,
+        at: scavengerHuntScans.createdAt,
+      })
+      .from(scavengerHuntScans)
+      .innerJoin(
+        scavengerHuntItems,
+        eq(scavengerHuntItems.id, scavengerHuntScans.itemId),
+      )
+      .where(eq(scavengerHuntScans.userId, row.id))
+      .orderBy(asc(scavengerHuntScans.createdAt)),
+    db
+      .select({
+        id: scavengerHuntRedemptions.id,
+        name: scavengerHuntRewards.name,
+        costPoints: scavengerHuntRedemptions.costPoints,
+        at: scavengerHuntRedemptions.createdAt,
+      })
+      .from(scavengerHuntRedemptions)
+      .innerJoin(
+        scavengerHuntRewards,
+        eq(scavengerHuntRewards.id, scavengerHuntRedemptions.rewardId),
+      )
+      .where(eq(scavengerHuntRedemptions.userId, row.id))
+      .orderBy(asc(scavengerHuntRedemptions.createdAt)),
+    earnedOfCheckedIn(),
+    row.teamId
+      ? db.query.teams.findFirst({ where: eq(teams.id, row.teamId) })
+      : undefined,
+    db
+      .select({ n: count() })
+      .from(checkIns)
+      // Hackers who checked in in the same millisecond are ordered by id.
+      .where(
+        sql`${checkIns.signedInAt} < ${row.signedInAt.toISOString()} or (${checkIns.signedInAt} = ${row.signedInAt.toISOString()} and ${checkIns.userId} < ${row.id})`,
+      ),
+  ]);
+
+  const earned = row.earned ?? 0;
+  const login = githubLogin(row.githubLink);
+  const scavenger = {
+    earned,
+    balance: row.balance ?? 0,
+    percentile: percentile(earned, allEarned),
+    rank: allEarned.filter((e) => e > earned).length + 1,
+    outOf: allEarned.length,
+    scans,
+    redemptions,
+  };
+  const profile = {
+    id: row.id,
+    name: displayName(row),
+    firstName: row.firstName,
+    email: row.email,
+    hackerId: row.hackerId,
+    signedInAt: row.signedInAt,
+    checkInOrder: (before?.n ?? 0) + 1,
+    horseId: row.horseId,
+    school: row.schoolOther?.trim() ? row.schoolOther : row.school,
+    yearOfStudy: row.yearOfStudy,
+    major: row.major,
+    githubLink: row.githubLink,
+    githubLogin: login,
+    devpostLink: row.devpostLink,
+    linkedInLink: row.linkedInLink,
+  };
+  if (!team) return { profile, scavenger, team: null, github: null };
+
+  const [teammates, tracks, picks] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        hackerId: users.hackerId,
+        firstName: applications.firstName,
+        lastName: applications.lastName,
+        signedInAt: checkIns.signedInAt,
+      })
+      .from(users)
+      .leftJoin(applications, eq(applications.userId, users.id))
+      .leftJoin(checkIns, checkedIn)
+      .where(eq(users.teamId, team.id)),
+    db
+      .select({ track: teamTracks.track })
+      .from(teamTracks)
+      .where(eq(teamTracks.teamId, team.id)),
+    db
+      .select({
+        sponsor: sponsorJudgingSponsors.name,
+        teamIds: sponsorFinalPicks.teamIds,
+      })
+      .from(sponsorFinalPicks)
+      .innerJoin(
+        sponsorJudgingSponsors,
+        eq(sponsorJudgingSponsors.id, sponsorFinalPicks.sponsorId),
+      )
+      .where(sql`${team.id} = any(${sponsorFinalPicks.teamIds})`),
+  ]);
+
+  const log = team.commitLog;
+  let github = null;
+  if (log) {
+    // Keyed like commitsBy, so a commit with no account whose author
+    // name is someone's login joins that person's row.
+    const byAuthor = new Map<
+      string,
+      { who: string; linked: boolean; commits: number }
+    >();
+    for (const c of log) {
+      const who = c.author?.login ?? c.commit.author.name;
+      const row = byAuthor.get(who.toLowerCase()) ?? {
+        who,
+        linked: false,
+        commits: 0,
+      };
+      if (c.author) {
+        row.who = c.author.login;
+        row.linked = true;
+      }
+      row.commits++;
+      byAuthor.set(who.toLowerCase(), row);
+    }
+    const mine = commitsBy(log, login);
+    const contributors = [...byAuthor]
+      .map(([key, r]) => ({
+        key,
+        who: r.linked ? r.who : `${r.who} (no account)`,
+        commits: r.commits,
+      }))
+      .sort((a, b) => b.commits - a.commits);
+    github = {
+      teamCommits: log.length,
+      branches: [...new Set(log.flatMap((c) => c.branches))].sort(),
+      contributors,
+      // Rank in the team by commits
+      myRank: mine.length
+        ? contributors.filter((c) => c.commits > mine.length).length + 1
+        : null,
+      ...commitHours(mine.map((c) => c.commit.author.date)),
+      mine: mine
+        .map((c) => ({
+          sha: c.sha,
+          message: c.commit.message.split("\n")[0] ?? "",
+          at: c.commit.author.date,
+          branches: c.branches,
+        }))
+        .sort((a, b) => a.at.localeCompare(b.at)),
+    };
+  }
+
+  return {
+    profile,
+    scavenger,
+    team: {
+      id: team.id,
+      name: team.name,
+      submissionStatus: team.submissionStatus,
+      submittedAt: team.submittedAt,
+      devpostUrl: team.devpostUrl,
+      githubUrl: team.githubUrl,
+      commitLogPulled: log !== null,
+      techStack: team.techStack ?? [],
+      memberDevpostUsernames: team.memberDevpostUsernames ?? [],
+      importFlags: team.importFlags ?? [],
+      tracks: tracks.map((t) => t.track),
+      sponsorPicks: picks.map((p) => ({
+        sponsor: p.sponsor,
+        place: p.teamIds.indexOf(team.id) + 1,
+      })),
+      teammates: teammates
+        .filter((t) => t.id !== row.id)
+        .map((t) => ({
+          id: t.id,
+          name: displayName(t),
+          hackerId: t.hackerId,
+          checkedIn: !!t.signedInAt,
+        })),
+    },
+    github,
+  };
 }
 
 export const wrappedRouter = createTRPCRouter({
@@ -164,221 +383,22 @@ export const wrappedRouter = createTRPCRouter({
   // All wrapped data for a specific hacker
   hacker: protectedOrganizerProcedure
     .input(z.object({ userId: z.string() }))
-    .query(async ({ input }) => {
-      const [row] = await db
-        .select({
-          id: users.id,
-          name: users.name,
-          email: users.email,
-          hackerId: users.hackerId,
-          teamId: users.teamId,
-          earned: users.scavengerHuntEarned,
-          balance: users.scavengerHuntBalance,
-          signedInAt: checkIns.signedInAt,
-          firstName: applications.firstName,
-          lastName: applications.lastName,
-          school: applications.school,
-          schoolOther: applications.schoolOther,
-          yearOfStudy: applications.yearOfStudy,
-          major: applications.major,
-          githubLink: applications.githubLink,
-          devpostLink: applications.devpostLink,
-          linkedInLink: applications.linkedInLink,
-          horseId: applications.horseId,
-        })
-        .from(users)
-        .innerJoin(checkIns, checkedIn)
-        .leftJoin(applications, eq(applications.userId, users.id))
-        .where(eq(users.id, input.userId));
-      if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+    .query(({ input }) => wrappedData(input.userId)),
 
-      const [scans, redemptions, allEarned, team, [before]] = await Promise.all(
-        [
-          db
-            .select({
-              itemId: scavengerHuntItems.id,
-              name: scavengerHuntItems.name,
-              type: scavengerHuntItems.type,
-              activityType: scavengerHuntScans.activityType,
-              points: sql<number>`case when ${scavengerHuntScans.activityType} = 'win' then coalesce(${scavengerHuntItems.winPoints}, 0) else ${scavengerHuntItems.points} end`,
-              at: scavengerHuntScans.createdAt,
-            })
-            .from(scavengerHuntScans)
-            .innerJoin(
-              scavengerHuntItems,
-              eq(scavengerHuntItems.id, scavengerHuntScans.itemId),
-            )
-            .where(eq(scavengerHuntScans.userId, row.id))
-            .orderBy(asc(scavengerHuntScans.createdAt)),
-          db
-            .select({
-              id: scavengerHuntRedemptions.id,
-              name: scavengerHuntRewards.name,
-              costPoints: scavengerHuntRedemptions.costPoints,
-              at: scavengerHuntRedemptions.createdAt,
-            })
-            .from(scavengerHuntRedemptions)
-            .innerJoin(
-              scavengerHuntRewards,
-              eq(scavengerHuntRewards.id, scavengerHuntRedemptions.rewardId),
-            )
-            .where(eq(scavengerHuntRedemptions.userId, row.id))
-            .orderBy(asc(scavengerHuntRedemptions.createdAt)),
-          earnedOfCheckedIn(),
-          row.teamId
-            ? db.query.teams.findFirst({ where: eq(teams.id, row.teamId) })
-            : undefined,
-          db
-            .select({ n: count() })
-            .from(checkIns)
-            // Hackers who checked in in the same millisecond are ordered by id.
-            .where(
-              sql`${checkIns.signedInAt} < ${row.signedInAt.toISOString()} or (${checkIns.signedInAt} = ${row.signedInAt.toISOString()} and ${checkIns.userId} < ${row.id})`,
-            ),
-        ],
-      );
+  // Whether the signed-in hacker checked in, so has a wrapped.
+  checkedIn: protectedProcedure.query(async ({ ctx }) => {
+    const [row] = await db
+      .select({ userId: checkIns.userId })
+      .from(checkIns)
+      .where(eq(checkIns.userId, ctx.session.user.id));
+    return !!row;
+  }),
 
-      const earned = row.earned ?? 0;
-      const login = githubLogin(row.githubLink);
-      const scavenger = {
-        earned,
-        balance: row.balance ?? 0,
-        percentile: percentile(earned, allEarned),
-        rank: allEarned.filter((e) => e > earned).length + 1,
-        outOf: allEarned.length,
-        scans,
-        redemptions,
-      };
-      const profile = {
-        id: row.id,
-        name: displayName(row),
-        email: row.email,
-        hackerId: row.hackerId,
-        signedInAt: row.signedInAt,
-        checkInOrder: (before?.n ?? 0) + 1,
-        horseId: row.horseId,
-        school: row.schoolOther?.trim() ? row.schoolOther : row.school,
-        yearOfStudy: row.yearOfStudy,
-        major: row.major,
-        githubLink: row.githubLink,
-        githubLogin: login,
-        devpostLink: row.devpostLink,
-        linkedInLink: row.linkedInLink,
-      };
-      if (!team) return { profile, scavenger, team: null, github: null };
-
-      const [teammates, tracks, picks] = await Promise.all([
-        db
-          .select({
-            id: users.id,
-            name: users.name,
-            email: users.email,
-            hackerId: users.hackerId,
-            firstName: applications.firstName,
-            lastName: applications.lastName,
-            signedInAt: checkIns.signedInAt,
-          })
-          .from(users)
-          .leftJoin(applications, eq(applications.userId, users.id))
-          .leftJoin(checkIns, checkedIn)
-          .where(eq(users.teamId, team.id)),
-        db
-          .select({ track: teamTracks.track })
-          .from(teamTracks)
-          .where(eq(teamTracks.teamId, team.id)),
-        db
-          .select({
-            sponsor: sponsorJudgingSponsors.name,
-            teamIds: sponsorFinalPicks.teamIds,
-          })
-          .from(sponsorFinalPicks)
-          .innerJoin(
-            sponsorJudgingSponsors,
-            eq(sponsorJudgingSponsors.id, sponsorFinalPicks.sponsorId),
-          )
-          .where(sql`${team.id} = any(${sponsorFinalPicks.teamIds})`),
-      ]);
-
-      const log = team.commitLog;
-      let github = null;
-      if (log) {
-        // Keyed like commitsBy, so a commit with no account whose author
-        // name is someone's login joins that person's row.
-        const byAuthor = new Map<
-          string,
-          { who: string; linked: boolean; commits: number }
-        >();
-        for (const c of log) {
-          const who = c.author?.login ?? c.commit.author.name;
-          const row = byAuthor.get(who.toLowerCase()) ?? {
-            who,
-            linked: false,
-            commits: 0,
-          };
-          if (c.author) {
-            row.who = c.author.login;
-            row.linked = true;
-          }
-          row.commits++;
-          byAuthor.set(who.toLowerCase(), row);
-        }
-        const mine = commitsBy(log, login);
-        const contributors = [...byAuthor]
-          .map(([key, r]) => ({
-            key,
-            who: r.linked ? r.who : `${r.who} (no account)`,
-            commits: r.commits,
-          }))
-          .sort((a, b) => b.commits - a.commits);
-        github = {
-          teamCommits: log.length,
-          branches: [...new Set(log.flatMap((c) => c.branches))].sort(),
-          contributors,
-          // Rank in the team by commits
-          myRank: mine.length
-            ? contributors.filter((c) => c.commits > mine.length).length + 1
-            : null,
-          ...commitHours(mine.map((c) => c.commit.author.date)),
-          mine: mine
-            .map((c) => ({
-              sha: c.sha,
-              message: c.commit.message.split("\n")[0] ?? "",
-              at: c.commit.author.date,
-              branches: c.branches,
-            }))
-            .sort((a, b) => a.at.localeCompare(b.at)),
-        };
-      }
-
-      return {
-        profile,
-        scavenger,
-        team: {
-          id: team.id,
-          name: team.name,
-          submissionStatus: team.submissionStatus,
-          submittedAt: team.submittedAt,
-          devpostUrl: team.devpostUrl,
-          githubUrl: team.githubUrl,
-          commitLogPulled: log !== null,
-          techStack: team.techStack ?? [],
-          memberDevpostUsernames: team.memberDevpostUsernames ?? [],
-          importFlags: team.importFlags ?? [],
-          tracks: tracks.map((t) => t.track),
-          sponsorPicks: picks.map((p) => ({
-            sponsor: p.sponsor,
-            place: p.teamIds.indexOf(team.id) + 1,
-          })),
-          teammates: teammates
-            .filter((t) => t.id !== row.id)
-            .map((t) => ({
-              id: t.id,
-              name: displayName(t),
-              hackerId: t.hackerId,
-              checkedIn: !!t.signedInAt,
-            })),
-        },
-        github,
-      };
-    }),
+  // The signed-in hacker's own wrapped. Cheat-check flags stay organizer-only.
+  mine: protectedProcedure.query(async ({ ctx }) => {
+    const data = await wrappedData(ctx.session.user.id);
+    return data.team
+      ? { ...data, team: { ...data.team, importFlags: [] } }
+      : data;
+  }),
 });

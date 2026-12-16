@@ -9,6 +9,8 @@ import { DashboardPanel } from "~/components/internals/dashboard-panel";
 import { DashboardChip } from "~/components/internals/dashboard-chip";
 import { DashboardButton } from "~/components/internals/dashboard-button";
 import { ActivityCard } from "~/components/internals/activity-card";
+import { useRouter } from "next/router";
+import WrappedOverlay from "~/components/live/wrapped";
 import { ExternalLink } from "lucide-react";
 import AllScans from "~/components/live/all-scans";
 import { HackerChecklist } from "~/components/live/hacker-checklist";
@@ -30,6 +32,7 @@ const Home = ({ isOrganizer = false }: { isOrganizer?: boolean }) =>
   isOrganizer ? <AllScans /> : <HackerHome />;
 
 const HackerHome = () => {
+  const router = useRouter();
   const { data: session, status } = useSession();
   const [activeTab, setActiveTab] = useState<
     "all" | "activities" | "meals" | "redemptions"
@@ -69,6 +72,9 @@ const HackerHome = () => {
     enabled: !!session?.user?.id,
   });
   const checklist = onboarding?.eligible ? onboarding : null;
+  const { data: checkedIn } = api.wrapped.checkedIn.useQuery(undefined, {
+    enabled: !!session?.user?.id,
+  });
   const locked =
     !!checklist && !checklist.steps.find((s) => s.id === "rsvp")?.done;
 
@@ -150,6 +156,28 @@ const HackerHome = () => {
 
   return (
     <div className="flex w-full flex-col gap-6">
+      {checkedIn && (
+        <DashboardPanel className="w-full flex-col items-start justify-between gap-4 border border-dashboard-border-default sm:flex-row sm:items-center">
+          <h2 className="text-lg font-semibold leading-default text-dashboard-text-heavy">
+            Hack Western 13, Wrapped
+          </h2>
+          <DashboardButton
+            onClick={() =>
+              void router.push("/live?wrapped=1", undefined, { shallow: true })
+            }
+          >
+            View my Wrapped
+          </DashboardButton>
+        </DashboardPanel>
+      )}
+      {/* In the URL so the email link opens it and Back closes it. */}
+      {checkedIn && router.query.wrapped === "1" && (
+        <WrappedOverlay
+          onClose={() =>
+            void router.push("/live", undefined, { shallow: true })
+          }
+        />
+      )}
       {checklist && !checklist.hidden && <HackerChecklist data={checklist} />}
       <div
         aria-disabled={locked || undefined}

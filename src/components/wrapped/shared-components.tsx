@@ -53,9 +53,10 @@ export function WrappedFrame({
   const inner = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [contentHeight, setContentHeight] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = outer.current;
     if (!el) return;
+    setScale(Math.min(1, el.clientWidth / width));
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setScale(Math.min(1, entry.contentRect.width / width));
     });
@@ -63,9 +64,10 @@ export function WrappedFrame({
     return () => observer.disconnect();
   }, [width]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = inner.current;
     if (height !== undefined || !el) return;
+    setContentHeight(el.offsetHeight);
     const observer = new ResizeObserver(() =>
       setContentHeight(el.offsetHeight),
     );
@@ -171,16 +173,22 @@ function Views({ portal, email }: { portal: ReactNode; email: ReactNode }) {
   return useContext(ViewContext) === "email" ? email : portal;
 }
 
-const INTRO_TEXT =
-  "Hey hacker,\n\nThank you for being part of Hack Western 13! We hope you left with something new, whether that’s a project, a skill, or a friend. \n\nWe’ll see you on our next adventure!";
+const introText = (firstName: string | null) =>
+  `Hey ${firstName?.trim() ? firstName.trim() : "hacker"},\n\nThank you for being part of Hack Western 13! We hope you left with something new, whether that’s a project, a skill, or a friend. \n\nWe’ll see you on our next adventure!`;
 
-function IntroNote({ fontSize }: { fontSize: number }) {
+function IntroNote({
+  fontSize,
+  firstName,
+}: {
+  fontSize: number;
+  firstName: string | null;
+}) {
   return (
     <div
       className="relative w-[329px] whitespace-pre-wrap bg-[#add6f7] px-[15px] pb-[25px] pt-[15px] text-[#306692]"
       style={{ fontSize, letterSpacing: fontSize * -0.02 }}
     >
-      {INTRO_TEXT}
+      {introText(firstName)}
       <Image
         src="/wrapped/note-fold.svg"
         alt=""
@@ -205,7 +213,7 @@ function HorseSticker({ height }: { height: number }) {
   );
 }
 
-export function WrappedIntro() {
+export function WrappedIntro({ firstName }: { firstName: string | null }) {
   return (
     <Views
       email={
@@ -219,7 +227,7 @@ export function WrappedIntro() {
             Thank you For a weekend of memories!
           </p>
           <Spot x={221.72} y={316.48} rotate={7.04}>
-            <IntroNote fontSize={14} />
+            <IntroNote fontSize={14} firstName={firstName} />
           </Spot>
           <Spot x={387.51} y={231.74} rotate={-5.79}>
             <AsciiHorseNote color="#aabf42" fontSize={5.458} padding={15} />
@@ -248,7 +256,7 @@ export function WrappedIntro() {
             className="absolute left-[208px] top-[419px] origin-top"
             style={{ transform: "translateX(-50%) rotate(7.04deg)" }}
           >
-            <IntroNote fontSize={14} />
+            <IntroNote fontSize={14} firstName={firstName} />
           </div>
           <Spot x={273.42} y={399.06} rotate={-5.79}>
             <AsciiHorseNote color="#aabf42" fontSize={5.458} padding={15} />
@@ -573,7 +581,8 @@ const ACTIVITIES_LAYOUT = {
       [468, 398, -3.74],
     ],
     cardScale: 1,
-    stipple: [139, 0],
+    // Bottom right: the dots end 176px into the image, 4px above the line.
+    stipple: [139, 120],
   },
   portal: {
     width: PORTAL_WIDTH,
@@ -589,7 +598,8 @@ const ACTIVITIES_LAYOUT = {
       [321, 750, -3.74],
     ],
     cardScale: 0.72,
-    stipple: [-31, 0],
+    // Bottom right: the dots end 176px into the image, 4px above the line.
+    stipple: [-31, 470],
   },
 } satisfies Record<
   "email" | "portal",
@@ -635,6 +645,15 @@ function ActivitiesSlide({
   ] as const;
   return (
     <WrappedFrame width={l.width} height={l.height} className="bg-[#a2ae43]">
+      {/* Under everything else on the slide. */}
+      <Image
+        src="/wrapped/busiest-day-stipple.svg"
+        alt=""
+        width={424}
+        height={330.5}
+        className="absolute max-w-none"
+        style={{ left: l.stipple[0], top: l.stipple[1] }}
+      />
       <p
         className="absolute m-0 w-[260px] text-center text-[24px] font-medium uppercase tracking-[-0.48px] text-[#403127]"
         style={{ left: l.title[0], top: l.title[1] }}
@@ -645,7 +664,6 @@ function ActivitiesSlide({
         className="absolute left-[15px] border-t-2 border-dashed border-[#40312780]"
         style={{ top: l.line, width: l.width - 30 }}
       />
-
       {counts.map(([n, label], i) => (
         <Spot key={label} {...at(l.cards[i]!)}>
           <div style={{ transform: `scale(${l.cardScale})` }}>
@@ -653,16 +671,6 @@ function ActivitiesSlide({
           </div>
         </Spot>
       ))}
-
-      <Image
-        src="/wrapped/busiest-day-stipple.svg"
-        alt=""
-        width={424}
-        height={330.5}
-        className="absolute max-w-none"
-        style={{ left: l.stipple[0], top: l.stipple[1] }}
-      />
-
       <div
         className="absolute text-[16px] uppercase tracking-[-0.32px] text-[#28201c]"
         style={{
@@ -676,7 +684,6 @@ function ActivitiesSlide({
           maxHeight={l.line - l.attended[1] - 12}
         />
       </div>
-
       <Spot {...at(l.calendar)}>
         <div className="relative h-[188.484px] w-[300px] overflow-hidden bg-[#add6f7]">
           <div className="absolute left-1/2 top-[9px] flex -translate-x-1/2 gap-[65px]">
@@ -776,20 +783,23 @@ export function WrappedScavenger({
     <Views
       email={
         <WrappedFrame width={EMAIL_WIDTH} height={486} className="bg-[#ccd9e3]">
-          <Image
-            src="/wrapped/hoof-trail-left.svg"
-            alt=""
-            width={126}
-            height={259}
-            className="absolute left-[60px] top-[290px]"
-          />
-          <Image
-            src="/wrapped/hoof-trail-right.svg"
-            alt=""
-            width={128}
-            height={264}
-            className="absolute left-[440px] top-[300px] -scale-x-100"
-          />
+          <div className="absolute left-[60px] top-[290px] h-[165px] overflow-hidden">
+            <Image
+              src="/wrapped/hoof-trail-left.svg"
+              alt=""
+              width={126}
+              height={259}
+            />
+          </div>
+          <div className="absolute left-[440px] top-[300px] h-[165px] overflow-hidden">
+            <Image
+              src="/wrapped/hoof-trail-right.svg"
+              alt=""
+              width={128}
+              height={264}
+              className="-scale-x-100"
+            />
+          </div>
           <div className="absolute left-[24px] top-[40px] flex w-[250px] flex-col items-center text-center font-medium uppercase">
             <p className="m-0 text-[36px] leading-[38px] tracking-[-0.72px] text-[#c75d28]">
               U da real scavenger
@@ -983,6 +993,30 @@ export function WrappedEmailEnd({
   );
 }
 
+type WrappedData = RouterOutputs["wrapped"]["hacker"];
+
+function scavengerEvents(data: WrappedData) {
+  const scans = data.scavenger.scans.filter(
+    (s) => s.itemId !== CHECK_IN_ITEM_ID,
+  );
+  // A win is a second scan of the same item, so count each event once.
+  const events = [...new Map(scans.map((s) => [s.itemId, s])).values()];
+  const count = (...types: string[]) =>
+    events.filter((s) => types.includes(s.type)).length;
+  return { scans, events, count };
+}
+
+export function shareCardProps(data: WrappedData): ShareProps {
+  const { count } = scavengerEvents(data);
+  const { team } = data;
+  return {
+    horseId: data.profile.horseId,
+    project: team && team.submissionStatus !== "draft" ? team.name : null,
+    meals: count("meal"),
+    activities: count("activity"),
+  };
+}
+
 /** Every wrapped slide for one hacker, in order. */
 export function WrappedSlides({
   data,
@@ -990,7 +1024,7 @@ export function WrappedSlides({
   portalHref,
   showAttachment = false,
 }: {
-  data: RouterOutputs["wrapped"]["hacker"];
+  data: WrappedData;
   view?: WrappedView;
   /** Where the email's share card links to: the portal with the wrapped open. */
   portalHref: string;
@@ -998,35 +1032,22 @@ export function WrappedSlides({
   showAttachment?: boolean;
 }) {
   const { profile, scavenger, team, github } = data;
-  const scans = scavenger.scans.filter((s) => s.itemId !== CHECK_IN_ITEM_ID);
-  // A win is a second scan of the same item, so count each event once.
-  const events = [...new Map(scans.map((s) => [s.itemId, s])).values()];
-  const count = (...types: string[]) =>
-    events.filter((s) => types.includes(s.type)).length;
+  const { scans, events, count } = scavengerEvents(data);
   const pointsByItem = new Map<number, { name: string; points: number }>();
   for (const s of scans) {
     const e = pointsByItem.get(s.itemId) ?? { name: s.name, points: 0 };
     e.points += s.points;
     pointsByItem.set(s.itemId, e);
   }
-  const activities = count("activity");
-  const meals = count("meal");
+  const card = shareCardProps(data);
+  const { meals, activities } = card;
   const mostScans = mostScansDay(events.map((s) => new Date(s.at)));
   const submitted = team && team.submissionStatus !== "draft" ? team : null;
-  const card = {
-    horseId: profile.horseId,
-    project: submitted?.name ?? null,
-    meals,
-    activities,
-  };
 
   return (
     <ViewContext.Provider value={view}>
-      {/* The email is one continuous column; the portal spaces the slides out. */}
-      <div
-        className={`flex w-full flex-col items-center ${view === "email" ? "" : "gap-6"}`}
-      >
-        <WrappedIntro />
+      <div className="flex w-full flex-col items-center">
+        <WrappedIntro firstName={profile.firstName} />
         {profile.signedInAt && (
           <WrappedCheckIn
             signedInAt={new Date(profile.signedInAt)}

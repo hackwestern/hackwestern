@@ -26,9 +26,12 @@ export async function liveServerSideProps(context: GetServerSidePropsContext) {
         })
       : undefined;
 
-  const destination = liveAccessRedirect(
-    session ? { type: user?.type ?? null, status: application?.status } : null,
-  );
+  const destination = session
+    ? liveAccessRedirect({
+        type: user?.type ?? null,
+        status: application?.status,
+      })
+    : `/login?callbackUrl=${encodeURIComponent(context.resolvedUrl)}`;
   if (destination) return { redirect: { destination, permanent: false } };
 
   return { props: { isOrganizer: user?.type === "organizer" } };
