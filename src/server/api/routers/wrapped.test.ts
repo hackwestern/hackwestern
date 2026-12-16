@@ -46,7 +46,11 @@ await db.execute(
   sql`select setval(pg_get_serial_sequence('scavenger_hunt_item', 'id'), (select max(id) from scavenger_hunt_item))`,
 );
 
-async function checkedInHacker(teamId: string | null, github: string) {
+async function checkedInHacker(
+  teamId: string | null,
+  github: string,
+  checkedInAt: Date,
+) {
   const { user } = await mockSession(db);
   await db.update(users).set({ teamId }).where(eq(users.id, user.id));
   await db.insert(applications).values({
@@ -58,6 +62,7 @@ async function checkedInHacker(teamId: string | null, github: string) {
     userId: user.id,
     scannerId: user.id,
     itemId: CHECK_IN_ITEM_ID,
+    createdAt: checkedInAt,
   });
   return user.id;
 }
@@ -97,8 +102,16 @@ describe("wrapped router", () => {
       teamIds: [faker.string.alphanumeric(12), teamId],
     });
 
-    const alice = await checkedInHacker(teamId, `https://github.com/${login}`);
-    const mate = await checkedInHacker(teamId, "https://github.com/nobody");
+    const alice = await checkedInHacker(
+      teamId,
+      `https://github.com/${login}`,
+      new Date("2026-11-20T22:00:00Z"),
+    );
+    const mate = await checkedInHacker(
+      teamId,
+      "https://github.com/nobody",
+      new Date("2026-11-20T22:05:00Z"),
+    );
     const [item] = await db
       .insert(scavengerHuntItems)
       .values({

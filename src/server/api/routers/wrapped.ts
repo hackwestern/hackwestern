@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   createTRPCRouter,
@@ -231,8 +231,9 @@ export const wrappedRouter = createTRPCRouter({
           db
             .select({ n: count() })
             .from(checkIns)
+            // Hackers who checked in in the same millisecond are ordered by id.
             .where(
-              lt(checkIns.signedInAt, sql`${row.signedInAt.toISOString()}`),
+              sql`${checkIns.signedInAt} < ${row.signedInAt.toISOString()} or (${checkIns.signedInAt} = ${row.signedInAt.toISOString()} and ${checkIns.userId} < ${row.id})`,
             ),
         ],
       );

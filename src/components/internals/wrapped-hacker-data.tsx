@@ -26,7 +26,7 @@ const ORDINAL_SUFFIX = {
 export const ordinal = (n: number) =>
   `${n}${ORDINAL_SUFFIX[ordinalRules.select(n) as keyof typeof ORDINAL_SUFFIX] ?? "th"}`;
 
-const hourLabel = (h: number) =>
+export const hourLabel = (h: number) =>
   `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "am" : "pm"}`;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {

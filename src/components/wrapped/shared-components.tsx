@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { getHorse } from "~/constants/realms";
-import { ordinal } from "~/components/internals/wrapped-hacker-data";
+import { hourLabel, ordinal } from "~/components/internals/wrapped-hacker-data";
 import { formatEventTime } from "~/lib/date";
 import { CHECK_IN_ITEM_ID, mostScansDay } from "~/lib/wrapped";
 import { type RouterOutputs } from "~/utils/api";
@@ -320,6 +320,14 @@ export function WrappedCheckIn({
 
 const NOTE = "h-[128.445px] w-[126.66px] overflow-hidden";
 
+function fitFont(text: string, width: number, max: number, lines: number) {
+  const fontSize = Math.min(
+    max,
+    (width * lines * 0.85) / (Math.max(text.length, 1) * 0.58),
+  );
+  return { fontSize, letterSpacing: fontSize * -0.02 };
+}
+
 type At = [x: number, y: number, rotate: number];
 
 // Note centers and rotations. Email is from Figma; portal stacks them in two columns.
@@ -332,7 +340,7 @@ const PROJECT_LAYOUT: Record<
     submitted: At;
     commits: At;
     rank: At;
-    linesOfCode: At;
+    peakHour: At;
     histogram: At;
   }
 > = {
@@ -343,7 +351,7 @@ const PROJECT_LAYOUT: Record<
     submitted: [264.01, 219.77, -8.38],
     commits: [140.91, 320.71, -6.22],
     rank: [413.62, 204.25, 6.77],
-    linesOfCode: [269.33, 361.23, 12.02],
+    peakHour: [269.33, 361.23, 12.02],
     histogram: [419.39, 329.69, -12.96],
   },
   portal: {
@@ -353,7 +361,7 @@ const PROJECT_LAYOUT: Record<
     submitted: [283, 270, -8.38],
     commits: [110, 440, -6.22],
     rank: [283, 440, 6.77],
-    linesOfCode: [110, 620, 12.02],
+    peakHour: [110, 620, 12.02],
     histogram: [275, 620, -12.96],
   },
 };
@@ -365,7 +373,7 @@ type ProjectProps = {
   myCommits: number | null;
   teamCommits: number | null;
   myRank: number | null;
-  linesOfCode: number | null;
+  peakHour: number | null;
   hourHistogram: number[] | null;
 };
 
@@ -377,7 +385,7 @@ function ProjectSlide({
   myCommits,
   teamCommits,
   myRank,
-  linesOfCode,
+  peakHour,
   hourHistogram,
 }: ProjectProps & { layout: (typeof PROJECT_LAYOUT)["email"] }) {
   const peak = Math.max(1, ...(hourHistogram ?? []));
@@ -392,8 +400,11 @@ function ProjectSlide({
         Your project
       </p>
       <p
-        className="absolute left-[30px] top-[64px] m-0 text-center text-[32px] font-medium uppercase leading-[36px] tracking-[-0.64px] text-[#add6f7]"
-        style={{ width: l.width - 60 }}
+        className="absolute left-[30px] top-[64px] m-0 text-center font-medium uppercase leading-[1.1] text-[#add6f7] [overflow-wrap:anywhere]"
+        style={{
+          width: l.width - 60,
+          ...fitFont(name, l.width - 60, 32, 2),
+        }}
       >
         {name}
       </p>
@@ -460,15 +471,14 @@ function ProjectSlide({
         </div>
       </Spot>
 
-      <Spot {...at(l.linesOfCode)}>
+      <Spot {...at(l.peakHour)}>
         <div
           className={`${NOTE} flex flex-col bg-[#b6a7f5] px-[12px] pt-[14px] text-[11.631px] tracking-[-0.2326px] text-[#902954]`}
         >
-          <p className="m-0">your team wrote</p>
+          <p className="m-0">you committed the most at</p>
           <p className="m-0 text-[39.089px] tracking-normal">
-            {linesOfCode?.toLocaleString() ?? "—"}
+            {peakHour === null ? "—" : hourLabel(peakHour)}
           </p>
-          <p className="m-0">lines of code</p>
         </div>
       </Spot>
 
@@ -701,22 +711,24 @@ function NoteStack({
   spread: number;
   events: string[];
 }) {
-  return NOTES.map((note, i) => (
-    <Spot key={i} x={x} y={y + note.dy * spread} rotate={note.rotate}>
-      <div
-        className="relative h-[208px] w-[205.109px] overflow-hidden p-[15px] text-[16px] tracking-[-0.32px]"
-        style={{ backgroundColor: note.bg, color: note.ink }}
-      >
-        {events[NOTES.length - 1 - i]}
-        <pre
-          className="absolute m-0 font-[inherit] leading-normal"
-          style={{ left: note.art[0], top: note.art[1] }}
+  return NOTES.map((note, i) => ({ note, i }))
+    .slice(NOTES.length - events.length)
+    .map(({ note, i }) => (
+      <Spot key={i} x={x} y={y + note.dy * spread} rotate={note.rotate}>
+        <div
+          className="relative h-[208px] w-[205.109px] overflow-hidden p-[15px] text-[16px] tracking-[-0.32px]"
+          style={{ backgroundColor: note.bg, color: note.ink }}
         >
-          {ASCII}
-        </pre>
-      </div>
-    </Spot>
-  ));
+          {events[NOTES.length - 1 - i]}
+          <pre
+            className="absolute m-0 font-[inherit] leading-normal"
+            style={{ left: note.art[0], top: note.art[1] }}
+          >
+            {ASCII}
+          </pre>
+        </div>
+      </Spot>
+    ));
 }
 
 export function WrappedScavenger({
@@ -827,7 +839,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
       <p className="m-0 text-[16px] tracking-[-0.32px] text-[#28201c]">
         {label}
       </p>
-      <p className="m-0 text-[36px] tracking-[-0.72px] text-[#ca447c]">
+      <p className="m-0 text-[36px] tracking-[-0.72px] text-[#ca447c] [overflow-wrap:anywhere]">
         {value}
       </p>
     </div>
@@ -951,11 +963,19 @@ export function WrappedSlides({
 }) {
   const { profile, scavenger, team, github } = data;
   const scans = scavenger.scans.filter((s) => s.itemId !== CHECK_IN_ITEM_ID);
+  // A win is a second scan of the same item, so count each event once.
+  const events = [...new Map(scans.map((s) => [s.itemId, s])).values()];
   const count = (...types: string[]) =>
-    scans.filter((s) => types.includes(s.type)).length;
+    events.filter((s) => types.includes(s.type)).length;
+  const pointsByItem = new Map<number, { name: string; points: number }>();
+  for (const s of scans) {
+    const e = pointsByItem.get(s.itemId) ?? { name: s.name, points: 0 };
+    e.points += s.points;
+    pointsByItem.set(s.itemId, e);
+  }
   const activities = count("activity");
   const meals = count("meal");
-  const mostScans = mostScansDay(scans.map((s) => new Date(s.at)));
+  const mostScans = mostScansDay(events.map((s) => new Date(s.at)));
   const submitted = team && team.submissionStatus !== "draft" ? team : null;
   const card = {
     horseId: profile.horseId,
@@ -985,7 +1005,7 @@ export function WrappedSlides({
             myCommits={github?.mine.length ?? null}
             teamCommits={github?.teamCommits ?? null}
             myRank={github?.myRank ?? null}
-            linesOfCode={null}
+            peakHour={github?.peakHour ?? null}
             hourHistogram={github?.hourHistogram ?? null}
           />
         )}
@@ -993,7 +1013,7 @@ export function WrappedSlides({
           <WrappedActivities
             mostScansDay={mostScans.day}
             mostScansDayCount={mostScans.count}
-            attended={scans
+            attended={events
               .filter((s) =>
                 ["activity", "workshop", "sponsor_workshop"].includes(s.type),
               )
@@ -1006,9 +1026,9 @@ export function WrappedSlides({
         {scans.length > 0 && (
           <WrappedScavenger
             earned={scavenger.earned}
-            topEvents={[...scans]
+            topEvents={[...pointsByItem.values()]
               .sort((a, b) => b.points - a.points)
-              .map((s) => s.name)}
+              .map((e) => e.name)}
           />
         )}
         {view === "email" && <WrappedEmailEnd href={portalHref} {...card} />}
