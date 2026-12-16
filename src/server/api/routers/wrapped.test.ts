@@ -131,8 +131,12 @@ describe("wrapped router", () => {
       sponsorPicks: [{ sponsor: sponsor!.name, place: 2 }],
       teammates: [{ id: mate, checkedIn: true }],
     });
+    expect(detail.profile.checkInOrder).toBeLessThan(
+      (await organizer.wrapped.hacker({ userId: mate })).profile.checkInOrder,
+    );
     expect(detail.github).toMatchObject({
       teamCommits: 4,
+      myRank: 1,
       mine: [
         { sha: "s1", message: "s1" },
         { sha: "s4", message: "s4" },

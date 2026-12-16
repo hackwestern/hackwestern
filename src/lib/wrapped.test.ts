@@ -5,6 +5,7 @@ import {
   commitsBy,
   githubLogin,
   missingFlags,
+  mostScansDay,
   percentile,
 } from "./wrapped";
 
@@ -133,5 +134,18 @@ describe("missingFlags", () => {
       "no_github_url",
       "no_scans",
     ]);
+  });
+});
+
+describe("mostScansDay", () => {
+  test("count by EST weekday", () => {
+    expect(
+      mostScansDay([
+        new Date("2026-11-22T02:00:00Z"),
+        new Date("2026-11-21T18:00:00Z"),
+        new Date("2026-11-22T18:00:00Z"),
+      ]),
+    ).toEqual({ day: "Saturday", count: 2 });
+    expect(mostScansDay([])).toBeNull();
   });
 });

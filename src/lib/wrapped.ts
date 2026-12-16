@@ -1,4 +1,5 @@
 import { type LoggedCommit } from "~/utils/github";
+import { formatEventTime } from "~/lib/date";
 
 export const MISSING_FLAGS = {
   no_application: "No application",
@@ -96,6 +97,20 @@ export function commitHours(dates: string[]): {
       total === 0 ? null : nightOwlCommits * 2 > total ? "Night owl" : "9-to-5",
     peakHour: busiest === 0 ? null : hourHistogram.indexOf(busiest),
   };
+}
+
+export function mostScansDay(
+  dates: Date[],
+): { day: string; count: number } | null {
+  const byDay = new Map<string, number>();
+  for (const d of dates) {
+    const day = formatEventTime(d, { weekday: "long" });
+    byDay.set(day, (byDay.get(day) ?? 0) + 1);
+  }
+  let best: { day: string; count: number } | null = null;
+  for (const [day, count] of byDay)
+    if (!best || count > best.count) best = { day, count };
+  return best;
 }
 
 /** The percent of `all` that is less than `value`, rounded down. */

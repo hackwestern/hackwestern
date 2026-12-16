@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   createTRPCRouter,
@@ -184,6 +184,7 @@ export const wrappedRouter = createTRPCRouter({
           githubLink: applications.githubLink,
           devpostLink: applications.devpostLink,
           linkedInLink: applications.linkedInLink,
+          horseId: applications.horseId,
         })
         .from(users)
         .innerJoin(checkIns, checkedIn)
@@ -191,42 +192,50 @@ export const wrappedRouter = createTRPCRouter({
         .where(eq(users.id, input.userId));
       if (!row) throw new TRPCError({ code: "NOT_FOUND" });
 
-      const [scans, redemptions, allEarned, team] = await Promise.all([
-        db
-          .select({
-            itemId: scavengerHuntItems.id,
-            name: scavengerHuntItems.name,
-            type: scavengerHuntItems.type,
-            activityType: scavengerHuntScans.activityType,
-            points: sql<number>`case when ${scavengerHuntScans.activityType} = 'win' then coalesce(${scavengerHuntItems.winPoints}, 0) else ${scavengerHuntItems.points} end`,
-            at: scavengerHuntScans.createdAt,
-          })
-          .from(scavengerHuntScans)
-          .innerJoin(
-            scavengerHuntItems,
-            eq(scavengerHuntItems.id, scavengerHuntScans.itemId),
-          )
-          .where(eq(scavengerHuntScans.userId, row.id))
-          .orderBy(asc(scavengerHuntScans.createdAt)),
-        db
-          .select({
-            id: scavengerHuntRedemptions.id,
-            name: scavengerHuntRewards.name,
-            costPoints: scavengerHuntRedemptions.costPoints,
-            at: scavengerHuntRedemptions.createdAt,
-          })
-          .from(scavengerHuntRedemptions)
-          .innerJoin(
-            scavengerHuntRewards,
-            eq(scavengerHuntRewards.id, scavengerHuntRedemptions.rewardId),
-          )
-          .where(eq(scavengerHuntRedemptions.userId, row.id))
-          .orderBy(asc(scavengerHuntRedemptions.createdAt)),
-        earnedOfCheckedIn(),
-        row.teamId
-          ? db.query.teams.findFirst({ where: eq(teams.id, row.teamId) })
-          : undefined,
-      ]);
+      const [scans, redemptions, allEarned, team, [before]] = await Promise.all(
+        [
+          db
+            .select({
+              itemId: scavengerHuntItems.id,
+              name: scavengerHuntItems.name,
+              type: scavengerHuntItems.type,
+              activityType: scavengerHuntScans.activityType,
+              points: sql<number>`case when ${scavengerHuntScans.activityType} = 'win' then coalesce(${scavengerHuntItems.winPoints}, 0) else ${scavengerHuntItems.points} end`,
+              at: scavengerHuntScans.createdAt,
+            })
+            .from(scavengerHuntScans)
+            .innerJoin(
+              scavengerHuntItems,
+              eq(scavengerHuntItems.id, scavengerHuntScans.itemId),
+            )
+            .where(eq(scavengerHuntScans.userId, row.id))
+            .orderBy(asc(scavengerHuntScans.createdAt)),
+          db
+            .select({
+              id: scavengerHuntRedemptions.id,
+              name: scavengerHuntRewards.name,
+              costPoints: scavengerHuntRedemptions.costPoints,
+              at: scavengerHuntRedemptions.createdAt,
+            })
+            .from(scavengerHuntRedemptions)
+            .innerJoin(
+              scavengerHuntRewards,
+              eq(scavengerHuntRewards.id, scavengerHuntRedemptions.rewardId),
+            )
+            .where(eq(scavengerHuntRedemptions.userId, row.id))
+            .orderBy(asc(scavengerHuntRedemptions.createdAt)),
+          earnedOfCheckedIn(),
+          row.teamId
+            ? db.query.teams.findFirst({ where: eq(teams.id, row.teamId) })
+            : undefined,
+          db
+            .select({ n: count() })
+            .from(checkIns)
+            .where(
+              lt(checkIns.signedInAt, sql`${row.signedInAt.toISOString()}`),
+            ),
+        ],
+      );
 
       const earned = row.earned ?? 0;
       const login = githubLogin(row.githubLink);
@@ -245,6 +254,8 @@ export const wrappedRouter = createTRPCRouter({
         email: row.email,
         hackerId: row.hackerId,
         signedInAt: row.signedInAt,
+        checkInOrder: (before?.n ?? 0) + 1,
+        horseId: row.horseId,
         school: row.schoolOther?.trim() ? row.schoolOther : row.school,
         yearOfStudy: row.yearOfStudy,
         major: row.major,
@@ -311,16 +322,21 @@ export const wrappedRouter = createTRPCRouter({
           byAuthor.set(who.toLowerCase(), row);
         }
         const mine = commitsBy(log, login);
+        const contributors = [...byAuthor]
+          .map(([key, r]) => ({
+            key,
+            who: r.linked ? r.who : `${r.who} (no account)`,
+            commits: r.commits,
+          }))
+          .sort((a, b) => b.commits - a.commits);
         github = {
           teamCommits: log.length,
           branches: [...new Set(log.flatMap((c) => c.branches))].sort(),
-          contributors: [...byAuthor]
-            .map(([key, r]) => ({
-              key,
-              who: r.linked ? r.who : `${r.who} (no account)`,
-              commits: r.commits,
-            }))
-            .sort((a, b) => b.commits - a.commits),
+          contributors,
+          // Rank in the team by commits
+          myRank: mine.length
+            ? contributors.filter((c) => c.commits > mine.length).length + 1
+            : null,
           ...commitHours(mine.map((c) => c.commit.author.date)),
           mine: mine
             .map((c) => ({

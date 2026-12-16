@@ -23,7 +23,7 @@ const ORDINAL_SUFFIX = {
   few: "rd",
   other: "th",
 } as const;
-const ordinal = (n: number) =>
+export const ordinal = (n: number) =>
   `${n}${ORDINAL_SUFFIX[ordinalRules.select(n) as keyof typeof ORDINAL_SUFFIX] ?? "th"}`;
 
 const hourLabel = (h: number) =>
