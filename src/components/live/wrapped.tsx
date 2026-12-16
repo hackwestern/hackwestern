@@ -66,9 +66,10 @@ const SharePanel = ({
   // The phone's share menu (Instagram, Messages and so on). Most desktop
   // browsers don't have one, so they only get Download.
   const canShareFile =
-    !!image &&
     typeof navigator !== "undefined" &&
-    !!navigator.canShare?.({ files: [image.file] });
+    !!navigator.canShare?.({
+      files: [new File([""], FILENAME, { type: "image/png" })],
+    });
   const shareFile = () => {
     if (!image) return;
     void navigator
@@ -107,7 +108,12 @@ const SharePanel = ({
           Download
         </button>
         {canShareFile && (
-          <button type="button" onClick={shareFile} className={shareOption}>
+          <button
+            type="button"
+            onClick={shareFile}
+            disabled={!image}
+            className={shareOption}
+          >
             <span className={shareIcon}>
               <Share2 className="size-5" aria-hidden="true" />
             </span>

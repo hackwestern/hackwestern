@@ -53,9 +53,10 @@ export function WrappedFrame({
   const inner = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [contentHeight, setContentHeight] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = outer.current;
     if (!el) return;
+    setScale(Math.min(1, el.clientWidth / width));
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setScale(Math.min(1, entry.contentRect.width / width));
     });
@@ -63,9 +64,10 @@ export function WrappedFrame({
     return () => observer.disconnect();
   }, [width]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = inner.current;
     if (height !== undefined || !el) return;
+    setContentHeight(el.offsetHeight);
     const observer = new ResizeObserver(() =>
       setContentHeight(el.offsetHeight),
     );
