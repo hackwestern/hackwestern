@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -150,6 +151,10 @@ export function AsciiHorseNote({
     </div>
   );
 }
+
+/** `word` with an "s" unless `n` is 1; pass `plural` for other forms. */
+const plural = (n: number | null, word: string, many = `${word}s`) =>
+  n === 1 ? word : many;
 
 /** Toronto time like "8:00 PM". */
 export const eventTime = (d: Date) =>
@@ -510,6 +515,36 @@ export function WrappedProject(props: ProjectProps) {
   );
 }
 
+function AttendedEvents({
+  names,
+  maxHeight,
+}: {
+  names: string[];
+  maxHeight: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(5);
+  const key = names.join("\n");
+  useEffect(() => setShown(5), [key, maxHeight]);
+  useLayoutEffect(() => {
+    if (shown > 1 && (ref.current?.offsetHeight ?? 0) > maxHeight)
+      setShown(shown - 1);
+  }, [shown, maxHeight]);
+  return (
+    <div ref={ref}>
+      <p className="m-0 font-medium">You attended</p>
+      <ol className="m-0 mt-[8px] flex list-none flex-col gap-[4px] p-0">
+        {names.slice(0, shown).map((name, i) => (
+          <li key={i} className="flex gap-[8px]">
+            <span className="w-[19px] shrink-0">#{i + 1}</span>
+            <span className="line-clamp-2 min-w-0 break-words">{name}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function CountCard({ n, label }: { n: number; label: string }) {
   return (
     <div className="flex w-[161.668px] items-center justify-center bg-[#403127] px-[5.676px] pb-[23.595px] pt-[35.392px]">
@@ -594,9 +629,9 @@ function ActivitiesSlide({
 }) {
   const at = ([x, y, rotate]: At) => ({ x, y, rotate });
   const counts = [
-    [activities, "Activities"],
-    [workshops, "Workshops"],
-    [meals, "Meals Eaten"],
+    [activities, plural(activities, "Activity", "Activities")],
+    [workshops, plural(workshops, "Workshop")],
+    [meals, plural(meals, "Meal Eaten", "Meals Eaten")],
   ] as const;
   return (
     <WrappedFrame width={l.width} height={l.height} className="bg-[#a2ae43]">
@@ -636,15 +671,10 @@ function ActivitiesSlide({
           width: l.attended[2],
         }}
       >
-        <p className="m-0 font-medium">You attended</p>
-        <ol className="m-0 mt-[8px] flex list-none flex-col gap-[4px] p-0">
-          {attended.slice(0, 5).map((name, i) => (
-            <li key={i} className="flex gap-[8px]">
-              <span className="w-[19px] shrink-0">#{i + 1}</span>
-              <span className="line-clamp-2 min-w-0 break-words">{name}</span>
-            </li>
-          ))}
-        </ol>
+        <AttendedEvents
+          names={attended}
+          maxHeight={l.line - l.attended[1] - 12}
+        />
       </div>
 
       <Spot {...at(l.calendar)}>
@@ -664,7 +694,10 @@ function ActivitiesSlide({
             style={{ transform: "rotate(1.53deg)" }}
           >
             <span className="text-[32px]">{mostScansDayCount}</span>
-            <span className="text-[16px]"> Scans</span>
+            <span className="text-[16px]">
+              {" "}
+              {plural(mostScansDayCount, "Scan")}
+            </span>
           </p>
         </div>
       </Spot>
@@ -765,7 +798,7 @@ export function WrappedScavenger({
               {earned.toLocaleString()}
             </p>
             <p className="m-0 text-[15px] tracking-[-0.3px] text-[#d26d97]">
-              total points earned
+              total {plural(earned, "point")} earned
             </p>
           </div>
           <p className="absolute left-[300px] top-[30px] m-0 w-[240px] text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
@@ -801,7 +834,7 @@ export function WrappedScavenger({
             {earned.toLocaleString()}
           </p>
           <p className="absolute left-0 top-[295px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
-            total points earned
+            total {plural(earned, "point")} earned
           </p>
           <p className="absolute left-0 top-[360px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
             Your points came from
