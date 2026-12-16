@@ -44,6 +44,7 @@ function WrappedPreview({ userId }: { userId: string }) {
         data={q.data}
         view={view}
         portalHref="/dashboard?wrapped=1"
+        showAttachment
       />
     </div>
   );

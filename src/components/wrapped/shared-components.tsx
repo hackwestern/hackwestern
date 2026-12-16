@@ -988,11 +988,14 @@ export function WrappedSlides({
   data,
   view = "portal",
   portalHref,
+  showAttachment = false,
 }: {
   data: RouterOutputs["wrapped"]["hacker"];
   view?: WrappedView;
   /** Where the email's share card links to: the portal with the wrapped open. */
   portalHref: string;
+  /** Email preview: also show the share card image attached to the email. */
+  showAttachment?: boolean;
 }) {
   const { profile, scavenger, team, github } = data;
   const scans = scavenger.scans.filter((s) => s.itemId !== CHECK_IN_ITEM_ID);
@@ -1065,6 +1068,14 @@ export function WrappedSlides({
           />
         )}
         {view === "email" && <WrappedEmailEnd href={portalHref} {...card} />}
+        {view === "email" && showAttachment && (
+          <div className="mt-8 flex w-full flex-col items-center gap-2">
+            <p className="m-0 text-sm font-medium uppercase tracking-wide text-[#4a5d73]">
+              Attached image
+            </p>
+            <WrappedShareCard {...card} />
+          </div>
+        )}
       </div>
     </ViewContext.Provider>
   );
