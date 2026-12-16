@@ -1,0 +1,1082 @@
+import localFont from "next/font/local";
+import Image from "next/image";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { getHorse } from "~/constants/realms";
+import { hourLabel, ordinal } from "~/components/internals/wrapped-hacker-data";
+import { formatEventTime } from "~/lib/date";
+import { CHECK_IN_ITEM_ID, mostScansDay } from "~/lib/wrapped";
+import { type RouterOutputs } from "~/utils/api";
+
+const dmMono = localFont({
+  src: [
+    {
+      path: "../../../public/shared/fonts/dmMono/DMMono-Regular.woff2",
+      weight: "400",
+    },
+    {
+      path: "../../../public/shared/fonts/dmMono/DMMono-Medium.woff2",
+      weight: "500",
+    },
+  ],
+  display: "swap",
+});
+
+/**
+ * One wrapped slide at its Figma size, scaled down to fit narrower screens.
+ * The slides are collages of rotated notes, so they keep fixed positions.
+ */
+export function WrappedFrame({
+  width,
+  height,
+  maxWidth = width,
+  className,
+  children,
+}: {
+  width: number;
+  /** Omit to fit the content's height. */
+  height?: number;
+  /** Widest it is shown; smaller than `width` scales the whole frame down. */
+  maxWidth?: number;
+  className: string;
+  children: ReactNode;
+}) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [contentHeight, setContentHeight] = useState(0);
+  useEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setScale(Math.min(1, entry.contentRect.width / width));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [width]);
+
+  useEffect(() => {
+    const el = inner.current;
+    if (height !== undefined || !el) return;
+    const observer = new ResizeObserver(() =>
+      setContentHeight(el.offsetHeight),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [height]);
+
+  return (
+    <div
+      ref={outer}
+      className="mx-auto w-full"
+      style={{ maxWidth, height: (height ?? contentHeight) * scale }}
+    >
+      <div
+        ref={inner}
+        className={`pointer-events-none relative origin-top-left select-none overflow-hidden ${dmMono.className} ${className}`}
+        style={{ width, height, transform: `scale(${scale})` }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Places a child by its center point (Figma bounding box center), rotated. */
+export function Spot({
+  x,
+  y,
+  rotate = 0,
+  className = "",
+  style,
+  children,
+}: {
+  x: number;
+  y: number;
+  rotate?: number;
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`absolute ${className}`}
+      style={{
+        left: x,
+        top: y,
+        transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The sticky note with the ASCII horse, used on several slides. */
+export function AsciiHorseNote({
+  color,
+  fontSize,
+  padding,
+  size,
+}: {
+  color: string;
+  fontSize: number;
+  padding: number;
+  size?: { width: number; height: number };
+}) {
+  return (
+    <div
+      className="flex items-center justify-center"
+      style={{ backgroundColor: color, padding, ...size }}
+    >
+      <pre
+        className="m-0 whitespace-pre font-medium leading-normal text-black"
+        style={{ fontSize, letterSpacing: fontSize * -0.02 }}
+      >
+        {"            .'' \n  ._.-.___.' ("}
+        <span className="text-[#7146ff]">`</span>
+        {
+          "\\ \n //(        ( `' \n'/ )\\ ).__. )  \n' <' `\\ ._/'\\ \n   `   \\     \\ "
+        }
+      </pre>
+    </div>
+  );
+}
+
+/** `word` with an "s" unless `n` is 1; pass `plural` for other forms. */
+const plural = (n: number | null, word: string, many = `${word}s`) =>
+  n === 1 ? word : many;
+
+/** Toronto time like "8:00 PM". */
+export const eventTime = (d: Date) =>
+  formatEventTime(d, { hour: "numeric", minute: "2-digit" });
+
+export const EMAIL_WIDTH = 563;
+export const PORTAL_WIDTH = 393;
+
+/** "email" is the slide set sent by email; "portal" is the live portal on every device. */
+export type WrappedView = "portal" | "email";
+const ViewContext = createContext<WrappedView>("portal");
+
+function Views({ portal, email }: { portal: ReactNode; email: ReactNode }) {
+  return useContext(ViewContext) === "email" ? email : portal;
+}
+
+const INTRO_TEXT =
+  "Hey hacker,\n\nThank you for being part of Hack Western 13! We hope you left with something new, whether that’s a project, a skill, or a friend. \n\nWe’ll see you on our next adventure!";
+
+function IntroNote({ fontSize }: { fontSize: number }) {
+  return (
+    <div
+      className="relative w-[329px] whitespace-pre-wrap bg-[#add6f7] px-[15px] pb-[25px] pt-[15px] text-[#306692]"
+      style={{ fontSize, letterSpacing: fontSize * -0.02 }}
+    >
+      {INTRO_TEXT}
+      <Image
+        src="/wrapped/note-fold.svg"
+        alt=""
+        width={42}
+        height={20}
+        className="absolute bottom-0 right-0"
+      />
+    </div>
+  );
+}
+
+function HorseSticker({ height }: { height: number }) {
+  return (
+    <Image
+      src="/shared/horse.svg"
+      alt=""
+      width={62}
+      height={91}
+      className="w-auto"
+      style={{ height }}
+    />
+  );
+}
+
+export function WrappedIntro() {
+  return (
+    <Views
+      email={
+        <WrappedFrame width={EMAIL_WIDTH} height={486} className="bg-[#394a26]">
+          <p className="absolute left-[104.5px] top-[63px] m-0 text-[40px] font-medium uppercase leading-[40px] tracking-[-0.8px] text-[#c5bbf0]">
+            Hack western 13,
+            <br />
+            Wrapped
+          </p>
+          <p className="absolute left-[106.5px] top-[151px] m-0 w-[299px] text-[11px] uppercase tracking-[-0.22px] text-[#add6f7]">
+            Thank you For a weekend of memories!
+          </p>
+          <Spot x={221.72} y={316.48} rotate={7.04}>
+            <IntroNote fontSize={14} />
+          </Spot>
+          <Spot x={387.51} y={231.74} rotate={-5.79}>
+            <AsciiHorseNote color="#aabf42" fontSize={5.458} padding={15} />
+          </Spot>
+          <Spot x={451} y={369.02} rotate={-6.32}>
+            <HorseSticker height={90.7} />
+          </Spot>
+        </WrappedFrame>
+      }
+      portal={
+        <WrappedFrame
+          width={PORTAL_WIDTH}
+          height={852}
+          className="bg-[#394a26]"
+        >
+          <p className="absolute left-[45px] top-[213px] m-0 text-[40px] font-medium uppercase leading-[40px] tracking-[-0.8px] text-[#c5bbf0]">
+            Hack western
+            <br />
+            13, Wrapped
+          </p>
+          <p className="absolute left-[47px] top-[301px] m-0 w-[299px] text-[11px] uppercase tracking-[-0.22px] text-[#add6f7]">
+            Thank you For a weekend of memories!
+          </p>
+          {/* Pinned by its top edge so a longer message grows downward. */}
+          <div
+            className="absolute left-[208px] top-[419px] origin-top"
+            style={{ transform: "translateX(-50%) rotate(7.04deg)" }}
+          >
+            <IntroNote fontSize={14} />
+          </div>
+          <Spot x={273.42} y={399.06} rotate={-5.79}>
+            <AsciiHorseNote color="#aabf42" fontSize={5.458} padding={15} />
+          </Spot>
+          <Spot x={132.07} y={690.69} rotate={-9.35}>
+            <HorseSticker height={113.76} />
+          </Spot>
+        </WrappedFrame>
+      }
+    />
+  );
+}
+
+function CheckInStipple({ top }: { top: number }) {
+  return (
+    <Image
+      src="/wrapped/checkin-stipple.svg"
+      alt=""
+      width={563}
+      height={338}
+      className="absolute left-0 max-w-none"
+      style={{ top }}
+    />
+  );
+}
+
+export function WrappedCheckIn({
+  signedInAt,
+  order,
+}: {
+  signedInAt: Date;
+  order: number;
+}) {
+  const orderText = <>you were the {ordinal(order)} hacker!</>;
+  return (
+    <Views
+      email={
+        <WrappedFrame width={EMAIL_WIDTH} height={486} className="bg-[#28201c]">
+          <CheckInStipple top={148} />
+          <div className="absolute left-[210.5px] top-[53px] flex w-[299px] flex-col gap-[12px] text-right uppercase text-[#add6f7]">
+            <p className="m-0 text-[16px] tracking-[-0.32px]">
+              You checked in at
+            </p>
+            <p className="m-0 text-[64px] font-medium tracking-[-1.28px]">
+              {eventTime(signedInAt)}
+            </p>
+            <p className="m-0 text-[16px] tracking-[-0.32px]">{orderText}</p>
+          </div>
+        </WrappedFrame>
+      }
+      portal={
+        <WrappedFrame
+          width={PORTAL_WIDTH}
+          height={852}
+          className="bg-[#28201c]"
+        >
+          <CheckInStipple top={521} />
+          <div className="absolute left-[47px] top-[183px] flex w-[299px] flex-col gap-[19px] text-center uppercase text-[#add6f7]">
+            <p className="m-0 text-[16px] tracking-[-0.32px]">
+              You checked in at
+            </p>
+            <p className="m-0 whitespace-nowrap text-[64px] font-medium tracking-[-1.28px]">
+              {eventTime(signedInAt)}
+            </p>
+          </div>
+          <p className="absolute left-[47px] top-[352px] m-0 w-[299px] text-center text-[16px] uppercase tracking-[-0.32px] text-[#add6f7]">
+            {orderText}
+          </p>
+        </WrappedFrame>
+      }
+    />
+  );
+}
+
+const NOTE = "h-[128.445px] w-[126.66px] overflow-hidden";
+
+function fitFont(text: string, width: number, max: number, lines: number) {
+  const fontSize = Math.min(
+    max,
+    (width * lines * 0.85) / (Math.max(text.length, 1) * 0.58),
+  );
+  return { fontSize, letterSpacing: fontSize * -0.02 };
+}
+
+type At = [x: number, y: number, rotate: number];
+
+// Note centers and rotations. Email is from Figma; portal stacks them in two columns.
+const PROJECT_LAYOUT: Record<
+  "email" | "portal",
+  {
+    width: number;
+    height: number;
+    tracks: At;
+    submitted: At;
+    commits: At;
+    rank: At;
+    peakHour: At;
+    histogram: At;
+  }
+> = {
+  email: {
+    width: EMAIL_WIDTH,
+    height: 486,
+    tracks: [114.01, 202.84, 3.38],
+    submitted: [264.01, 219.77, -8.38],
+    commits: [140.91, 320.71, -6.22],
+    rank: [413.62, 204.25, 6.77],
+    peakHour: [269.33, 361.23, 12.02],
+    histogram: [419.39, 329.69, -12.96],
+  },
+  portal: {
+    width: PORTAL_WIDTH,
+    height: 852,
+    tracks: [110, 260, 3.38],
+    submitted: [283, 270, -8.38],
+    commits: [110, 440, -6.22],
+    rank: [283, 440, 6.77],
+    peakHour: [110, 620, 12.02],
+    histogram: [275, 620, -12.96],
+  },
+};
+
+type ProjectProps = {
+  name: string;
+  tracks: string[];
+  submittedAt: Date | null;
+  myCommits: number | null;
+  teamCommits: number | null;
+  myRank: number | null;
+  peakHour: number | null;
+  hourHistogram: number[] | null;
+};
+
+function ProjectSlide({
+  layout: l,
+  name,
+  tracks,
+  submittedAt,
+  myCommits,
+  teamCommits,
+  myRank,
+  peakHour,
+  hourHistogram,
+}: ProjectProps & { layout: (typeof PROJECT_LAYOUT)["email"] }) {
+  const peak = Math.max(1, ...(hourHistogram ?? []));
+  const at = ([x, y, rotate]: At) => ({ x, y, rotate });
+  const titleLeft = (l.width - 299) / 2;
+  return (
+    <WrappedFrame width={l.width} height={l.height} className="bg-[#d26d97]">
+      <p
+        className="absolute top-[43px] m-0 w-[299px] text-center text-[16px] uppercase tracking-[-0.32px] text-[#add6f7]"
+        style={{ left: titleLeft }}
+      >
+        Your project
+      </p>
+      <p
+        className="absolute left-[30px] top-[64px] m-0 text-center font-medium uppercase leading-[1.1] text-[#add6f7] [overflow-wrap:anywhere]"
+        style={{
+          width: l.width - 60,
+          ...fitFont(name, l.width - 60, 32, 2),
+        }}
+      >
+        {name}
+      </p>
+
+      <Spot {...at(l.histogram)}>
+        <div className="flex h-[109.182px] w-[173.297px] items-center justify-center bg-[#42613a]">
+          <div className="flex h-[93.757px] w-[152.278px] flex-col bg-white px-[8px] pb-[6px] pt-[8px]">
+            <div className="flex flex-1 items-end gap-[1px]">
+              {(hourHistogram ?? []).map((n, hour) => (
+                <div
+                  key={hour}
+                  className="flex-1 bg-[#d26d97]"
+                  style={{ height: `${(100 * n) / peak}%` }}
+                />
+              ))}
+            </div>
+            <p className="m-0 mt-[4px] text-[8px] tracking-[-0.16px] text-[#d26d97]">
+              your commits by hour
+            </p>
+          </div>
+        </div>
+      </Spot>
+
+      <Spot {...at(l.tracks)}>
+        <div
+          className={`${NOTE} bg-[#add6f7] p-[11.89px] text-[12.679px] tracking-[-0.2536px] text-[#485f7e]`}
+        >
+          <p className="m-0">your tracks</p>
+          <ul className="m-0 list-disc ps-[19px]">
+            {tracks.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      </Spot>
+
+      <Spot {...at(l.commits)}>
+        <div
+          className={`${NOTE} flex flex-col bg-[#cad953] px-[12px] pt-[10px] text-[#485f7e]`}
+        >
+          <p className="m-0 whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
+            total commits
+          </p>
+          <p className="m-0 text-[29.125px]">{myCommits ?? "—"}</p>
+          <p className="m-0 mt-[4px] whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
+            total team commits
+          </p>
+          <p className="m-0 text-[29.125px]">{teamCommits ?? "—"}</p>
+        </div>
+      </Spot>
+
+      <Spot {...at(l.submitted)}>
+        <div className={`${NOTE} relative bg-[#f4deed] text-[#d26d97]`}>
+          <p className="absolute left-[11.95px] right-[28.67px] top-[11.56px] m-0 text-[10.581px] tracking-[-0.2116px]">
+            you submitted your project on{" "}
+            {submittedAt
+              ? formatEventTime(submittedAt, { weekday: "long" })
+              : "—"}{" "}
+            at
+          </p>
+          <p className="absolute left-[10.56px] top-[57.75px] m-0 whitespace-nowrap text-[22.51px] tracking-[-0.4502px]">
+            {submittedAt ? eventTime(submittedAt) : "—"}
+          </p>
+        </div>
+      </Spot>
+
+      <Spot {...at(l.peakHour)}>
+        <div
+          className={`${NOTE} flex flex-col bg-[#b6a7f5] px-[12px] pt-[14px] text-[11.631px] tracking-[-0.2326px] text-[#902954]`}
+        >
+          <p className="m-0">you committed the most at</p>
+          <p className="m-0 text-[39.089px] tracking-normal">
+            {peakHour === null ? "—" : hourLabel(peakHour)}
+          </p>
+        </div>
+      </Spot>
+
+      <Spot {...at(l.rank)}>
+        <div
+          className={`${NOTE} relative bg-[#602b00] text-[11.631px] tracking-[-0.2326px] text-[#cf6b1a]`}
+        >
+          <p className="absolute left-[11.56px] right-[20.52px] top-[12.75px] m-0">
+            in your team, you ranked
+          </p>
+          <p className="absolute left-[11.56px] top-[36px] m-0 text-[39.089px] tracking-normal">
+            #{myRank ?? "—"}
+          </p>
+          <p className="absolute left-[11.56px] right-[20.52px] top-[89.75px] m-0">
+            for number of commits
+          </p>
+        </div>
+      </Spot>
+    </WrappedFrame>
+  );
+}
+
+export function WrappedProject(props: ProjectProps) {
+  return (
+    <Views
+      email={<ProjectSlide layout={PROJECT_LAYOUT.email} {...props} />}
+      portal={<ProjectSlide layout={PROJECT_LAYOUT.portal} {...props} />}
+    />
+  );
+}
+
+function AttendedEvents({
+  names,
+  maxHeight,
+}: {
+  names: string[];
+  maxHeight: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(5);
+  const key = names.join("\n");
+  useEffect(() => setShown(5), [key, maxHeight]);
+  useLayoutEffect(() => {
+    if (shown > 1 && (ref.current?.offsetHeight ?? 0) > maxHeight)
+      setShown(shown - 1);
+  }, [shown, maxHeight]);
+  return (
+    <div ref={ref}>
+      <p className="m-0 font-medium">You attended</p>
+      <ol className="m-0 mt-[8px] flex list-none flex-col gap-[4px] p-0">
+        {names.slice(0, shown).map((name, i) => (
+          <li key={i} className="flex gap-[8px]">
+            <span className="w-[19px] shrink-0">#{i + 1}</span>
+            <span className="line-clamp-2 min-w-0 break-words">{name}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function CountCard({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="flex w-[161.668px] items-center justify-center bg-[#403127] px-[5.676px] pb-[23.595px] pt-[35.392px]">
+      <p className="m-0 whitespace-nowrap font-medium uppercase leading-[29.494px] tracking-[-1.0217px] text-[#add6f7]">
+        <span className="text-[51.086px]">{n}</span>
+        <br />
+        <span className="text-[15.337px]">{label}</span>
+      </p>
+    </div>
+  );
+}
+
+// The Figma slide is 674 wide; email is narrowed to 563 and portal stacks it.
+const ACTIVITIES_LAYOUT = {
+  email: {
+    width: EMAIL_WIDTH,
+    height: 486,
+    title: [15, 30],
+    calendar: [170, 160, -1.53],
+    horseNote: [253, 222, -5.79],
+    attended: [345, 30, 203],
+    line: 300,
+    cards: [
+      [95, 395, -3.74],
+      [281.5, 398, 5.95],
+      [468, 398, -3.74],
+    ],
+    cardScale: 1,
+    stipple: [139, 0],
+  },
+  portal: {
+    width: PORTAL_WIDTH,
+    height: 852,
+    title: [66.5, 41],
+    calendar: [196.5, 190, -1.53],
+    horseNote: [285, 252, -5.79],
+    attended: [30, 300, 333],
+    line: 650,
+    cards: [
+      [72, 750, -3.74],
+      [196.5, 754, 5.95],
+      [321, 750, -3.74],
+    ],
+    cardScale: 0.72,
+    stipple: [-31, 0],
+  },
+} satisfies Record<
+  "email" | "portal",
+  {
+    width: number;
+    height: number;
+    title: [number, number];
+    calendar: At;
+    horseNote: At;
+    attended: [number, number, number];
+    line: number;
+    cards: [At, At, At];
+    cardScale: number;
+    stipple: [number, number];
+  }
+>;
+
+type ActivitiesProps = {
+  mostScansDay: string;
+  mostScansDayCount: number;
+  attended: string[];
+  activities: number;
+  workshops: number;
+  meals: number;
+};
+
+function ActivitiesSlide({
+  layout: l,
+  mostScansDay,
+  mostScansDayCount,
+  attended,
+  activities,
+  workshops,
+  meals,
+}: ActivitiesProps & {
+  layout: (typeof ACTIVITIES_LAYOUT)[keyof typeof ACTIVITIES_LAYOUT];
+}) {
+  const at = ([x, y, rotate]: At) => ({ x, y, rotate });
+  const counts = [
+    [activities, plural(activities, "Activity", "Activities")],
+    [workshops, plural(workshops, "Workshop")],
+    [meals, plural(meals, "Meal Eaten", "Meals Eaten")],
+  ] as const;
+  return (
+    <WrappedFrame width={l.width} height={l.height} className="bg-[#a2ae43]">
+      <p
+        className="absolute m-0 w-[260px] text-center text-[24px] font-medium uppercase tracking-[-0.48px] text-[#403127]"
+        style={{ left: l.title[0], top: l.title[1] }}
+      >
+        Your busiest day
+      </p>
+      <div
+        className="absolute left-[15px] border-t-2 border-dashed border-[#40312780]"
+        style={{ top: l.line, width: l.width - 30 }}
+      />
+
+      {counts.map(([n, label], i) => (
+        <Spot key={label} {...at(l.cards[i]!)}>
+          <div style={{ transform: `scale(${l.cardScale})` }}>
+            <CountCard n={n} label={label} />
+          </div>
+        </Spot>
+      ))}
+
+      <Image
+        src="/wrapped/busiest-day-stipple.svg"
+        alt=""
+        width={424}
+        height={330.5}
+        className="absolute max-w-none"
+        style={{ left: l.stipple[0], top: l.stipple[1] }}
+      />
+
+      <div
+        className="absolute text-[16px] uppercase tracking-[-0.32px] text-[#28201c]"
+        style={{
+          left: l.attended[0],
+          top: l.attended[1],
+          width: l.attended[2],
+        }}
+      >
+        <AttendedEvents
+          names={attended}
+          maxHeight={l.line - l.attended[1] - 12}
+        />
+      </div>
+
+      <Spot {...at(l.calendar)}>
+        <div className="relative h-[188.484px] w-[300px] overflow-hidden bg-[#add6f7]">
+          <div className="absolute left-1/2 top-[9px] flex -translate-x-1/2 gap-[65px]">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="size-[8.5px] bg-[#485f7e]" />
+            ))}
+          </div>
+          <Spot x={117.58} y={67.59} rotate={1.2}>
+            <p className="m-0 whitespace-nowrap text-[40px] font-medium uppercase tracking-[-0.8px] text-[#002f55]">
+              {mostScansDay}
+            </p>
+          </Spot>
+          <p
+            className="absolute left-[36px] top-[103px] m-0 whitespace-nowrap uppercase tracking-[-0.32px] text-[#002f55]"
+            style={{ transform: "rotate(1.53deg)" }}
+          >
+            <span className="text-[32px]">{mostScansDayCount}</span>
+            <span className="text-[16px]">
+              {" "}
+              {plural(mostScansDayCount, "Scan")}
+            </span>
+          </p>
+        </div>
+      </Spot>
+
+      <Spot {...at(l.horseNote)}>
+        <AsciiHorseNote
+          color="#989ad4"
+          fontSize={8.903}
+          padding={24.468}
+          size={{ width: 115.969, height: 89.891 }}
+        />
+      </Spot>
+    </WrappedFrame>
+  );
+}
+
+export function WrappedActivities(props: ActivitiesProps) {
+  return (
+    <Views
+      email={<ActivitiesSlide layout={ACTIVITIES_LAYOUT.email} {...props} />}
+      portal={<ActivitiesSlide layout={ACTIVITIES_LAYOUT.portal} {...props} />}
+    />
+  );
+}
+
+const ASCII = "      .\n\\_____)\\_____\n/--v____ __`<\n        )/\n        '";
+
+// Back to front, as offsets from the stack center. The front note holds the
+// event the hacker earned most from.
+const NOTES = [
+  { dy: -66, rotate: 0, bg: "#add6f7", ink: "#306692", art: [37, 67] },
+  { dy: 3, rotate: 10.56, bg: "#cad953", ink: "#5f6f20", art: [43, 110] },
+  { dy: 66, rotate: -11.4, bg: "#dbb4c4", ink: "#d26d97", art: [35, 67] },
+];
+
+function NoteStack({
+  x,
+  y,
+  spread,
+  events,
+}: {
+  x: number;
+  y: number;
+  spread: number;
+  events: string[];
+}) {
+  return NOTES.map((note, i) => ({ note, i }))
+    .slice(NOTES.length - events.length)
+    .map(({ note, i }) => (
+      <Spot key={i} x={x} y={y + note.dy * spread} rotate={note.rotate}>
+        <div
+          className="relative h-[208px] w-[205.109px] overflow-hidden p-[15px] text-[16px] tracking-[-0.32px]"
+          style={{ backgroundColor: note.bg, color: note.ink }}
+        >
+          {events[NOTES.length - 1 - i]}
+          <pre
+            className="absolute m-0 font-[inherit] leading-normal"
+            style={{ left: note.art[0], top: note.art[1] }}
+          >
+            {ASCII}
+          </pre>
+        </div>
+      </Spot>
+    ));
+}
+
+export function WrappedScavenger({
+  earned,
+  topEvents,
+}: {
+  earned: number;
+  topEvents: string[];
+}) {
+  const events = topEvents.slice(0, NOTES.length);
+  return (
+    <Views
+      email={
+        <WrappedFrame width={EMAIL_WIDTH} height={486} className="bg-[#ccd9e3]">
+          <Image
+            src="/wrapped/hoof-trail-left.svg"
+            alt=""
+            width={126}
+            height={259}
+            className="absolute left-[60px] top-[290px]"
+          />
+          <Image
+            src="/wrapped/hoof-trail-right.svg"
+            alt=""
+            width={128}
+            height={264}
+            className="absolute left-[440px] top-[300px] -scale-x-100"
+          />
+          <div className="absolute left-[24px] top-[40px] flex w-[250px] flex-col items-center text-center font-medium uppercase">
+            <p className="m-0 text-[36px] leading-[38px] tracking-[-0.72px] text-[#c75d28]">
+              U da real scavenger
+            </p>
+            <p className="m-0 mt-[16px] text-[72px] tracking-[-1.44px] text-[#603825]">
+              {earned.toLocaleString()}
+            </p>
+            <p className="m-0 text-[15px] tracking-[-0.3px] text-[#d26d97]">
+              total {plural(earned, "point")} earned
+            </p>
+          </div>
+          <p className="absolute left-[300px] top-[30px] m-0 w-[240px] text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
+            Your points came from
+          </p>
+          <NoteStack x={420} y={250} spread={0.75} events={events} />
+        </WrappedFrame>
+      }
+      portal={
+        <WrappedFrame
+          width={PORTAL_WIDTH}
+          height={852}
+          className="bg-[#ccd9e3]"
+        >
+          <Image
+            src="/wrapped/hoof-trail-left.svg"
+            alt=""
+            width={126}
+            height={259}
+            className="absolute left-0 top-[330px]"
+          />
+          <Image
+            src="/wrapped/hoof-trail-right.svg"
+            alt=""
+            width={128}
+            height={264}
+            className="absolute left-[265px] top-[580px] -scale-x-100"
+          />
+          <p className="absolute left-[20px] top-[46px] m-0 w-[353px] text-center text-[40px] font-medium uppercase tracking-[-0.8px] text-[#c75d28]">
+            U da real scavenger
+          </p>
+          <p className="absolute left-0 top-[165px] m-0 w-full text-center text-[100px] font-medium uppercase tracking-[-2px] text-[#603825]">
+            {earned.toLocaleString()}
+          </p>
+          <p className="absolute left-0 top-[295px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
+            total {plural(earned, "point")} earned
+          </p>
+          <p className="absolute left-0 top-[360px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
+            Your points came from
+          </p>
+          <NoteStack x={196.5} y={590} spread={1} events={events} />
+        </WrappedFrame>
+      }
+    />
+  );
+}
+
+// [center x from the middle, top, box size, rotation, colour] from Figma.
+const CONFETTI: [number, number, number, number, string][] = [
+  [242.25, 107.71, 14.223, 10.56, "#5eb7ff"],
+  [-5, 201.57, 17.165, -39.44, "#ca447c"],
+  [-216.06, 250.53, 14.223, 10.56, "#5eb7ff"],
+  [-233.63, 276.79, 17.165, -39.44, "#cf6b1a"],
+  [-254.96, 293.35, 13.319, 5.56, "#ca447c"],
+  [228.03, 117.56, 14.03, -9.44, "#cad953"],
+  [218.01, 138.03, 14.03, -9.44, "#ca447c"],
+  [190.52, 139.01, 14.223, 10.56, "#5eb7ff"],
+  [184.93, 169.43, 13.319, 5.56, "#ca447c"],
+  [154.37, 171.73, 17.165, -39.44, "#cf6b1a"],
+  [123.23, 187.7, 13.319, 5.56, "#ca447c"],
+  [101.57, 175.53, 17.165, -39.44, "#cf6b1a"],
+  [77.51, 166.32, 14.223, 10.56, "#cad953"],
+  [59.77, 181.62, 14.223, 10.56, "#5eb7ff"],
+  [32.28, 181.23, 17.165, -39.44, "#ca447c"],
+  [15.66, 192, 14.223, 10.56, "#cad953"],
+];
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="flex flex-col">
+      <p className="m-0 text-[16px] tracking-[-0.32px] text-[#28201c]">
+        {label}
+      </p>
+      <p className="m-0 text-[36px] tracking-[-0.72px] text-[#ca447c] [overflow-wrap:anywhere]">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+type ShareProps = {
+  horseId: number | null;
+  project: string | null;
+  meals: number;
+  activities: number;
+};
+
+/** The shareable graphic (Figma Frame 1180, or 1181 without a project). */
+export function WrappedShareCard({
+  horseId,
+  project,
+  meals,
+  activities,
+}: ShareProps) {
+  const horse = getHorse(horseId);
+  return (
+    <WrappedFrame
+      width={499}
+      className="flex flex-col items-start gap-[55px] bg-[#a2ae43] px-[40px] py-[64px]"
+    >
+      {CONFETTI.map(([dx, top, size, rotate, color], i) => (
+        <Spot key={i} x={249.5 + dx} y={top + size / 2} rotate={rotate}>
+          <div
+            className="size-[12.195px] opacity-50"
+            style={{ backgroundColor: color }}
+          />
+        </Spot>
+      ))}
+
+      <div className="relative flex items-start gap-[18px]">
+        <div className="px-[12px]">
+          <HorseSticker height={60} />
+        </div>
+        <p className="m-0 whitespace-nowrap text-[30.539px] font-medium uppercase leading-none tracking-[-0.6108px] text-[#28201c]">
+          My Hack western 13,
+          <br />
+          Wrapped
+        </p>
+      </div>
+
+      <div className="relative flex h-[191px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#add6f7]">
+        <div className="absolute left-1/2 top-[9px] flex -translate-x-1/2 gap-[65px]">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="size-[8.5px] bg-[#a2ae43]" />
+          ))}
+        </div>
+        {horse && (
+          <Image
+            src={horse.asset}
+            alt=""
+            width={170}
+            height={170}
+            className="h-[160px] w-auto object-contain"
+          />
+        )}
+      </div>
+
+      <div className="relative flex w-full flex-col gap-[36px] font-medium uppercase">
+        {project && <Stat label="my Project" value={project} />}
+        <div className="flex items-center gap-[48px] whitespace-nowrap">
+          <Stat label="Total Meals" value={meals} />
+          <Stat label="Total Activities" value={activities} />
+        </div>
+      </div>
+
+      <Spot x={382.85} y={344.86} rotate={-5.79}>
+        <AsciiHorseNote color="#989ad4" fontSize={5.458} padding={15} />
+      </Spot>
+    </WrappedFrame>
+  );
+}
+
+/**
+ * The end of the email (Figma Desktop 7, 912 wide), scaled down to the email
+ * width. The share card links to the portal.
+ */
+export function WrappedEmailEnd({
+  href,
+  ...card
+}: ShareProps & { href: string }) {
+  return (
+    <WrappedFrame
+      width={912}
+      maxWidth={EMAIL_WIDTH}
+      className="flex flex-col items-center gap-[29px] bg-[#394a26] pb-[70px] pt-[88.89px]"
+    >
+      <p className="m-0 w-[422.514px] text-center text-[30px] font-medium uppercase leading-[40px] tracking-[-0.6px] text-[#c5bbf0]">
+        Thank you for being a part of Hack Western 13!
+      </p>
+      <a
+        href={href}
+        className="pointer-events-auto flex rotate-[3.15deg] flex-col items-end gap-[18px] rounded-[4px] bg-[#f5fad1] p-[18px] drop-shadow-[16px_16px_12px_#0000001f]"
+      >
+        <div className="w-[499px] overflow-hidden rounded-[3px]">
+          <WrappedShareCard {...card} />
+        </div>
+        <p className="m-0 whitespace-nowrap text-[16px] font-medium uppercase leading-[2] tracking-[-0.32px] text-[#ca447c]">
+          Shareable image attached to email
+        </p>
+      </a>
+    </WrappedFrame>
+  );
+}
+
+/** Every wrapped slide for one hacker, in order. */
+export function WrappedSlides({
+  data,
+  view = "portal",
+  portalHref,
+  showAttachment = false,
+}: {
+  data: RouterOutputs["wrapped"]["hacker"];
+  view?: WrappedView;
+  /** Where the email's share card links to: the portal with the wrapped open. */
+  portalHref: string;
+  /** Email preview: also show the share card image attached to the email. */
+  showAttachment?: boolean;
+}) {
+  const { profile, scavenger, team, github } = data;
+  const scans = scavenger.scans.filter((s) => s.itemId !== CHECK_IN_ITEM_ID);
+  // A win is a second scan of the same item, so count each event once.
+  const events = [...new Map(scans.map((s) => [s.itemId, s])).values()];
+  const count = (...types: string[]) =>
+    events.filter((s) => types.includes(s.type)).length;
+  const pointsByItem = new Map<number, { name: string; points: number }>();
+  for (const s of scans) {
+    const e = pointsByItem.get(s.itemId) ?? { name: s.name, points: 0 };
+    e.points += s.points;
+    pointsByItem.set(s.itemId, e);
+  }
+  const activities = count("activity");
+  const meals = count("meal");
+  const mostScans = mostScansDay(events.map((s) => new Date(s.at)));
+  const submitted = team && team.submissionStatus !== "draft" ? team : null;
+  const card = {
+    horseId: profile.horseId,
+    project: submitted?.name ?? null,
+    meals,
+    activities,
+  };
+
+  return (
+    <ViewContext.Provider value={view}>
+      {/* The email is one continuous column; the portal spaces the slides out. */}
+      <div
+        className={`flex w-full flex-col items-center ${view === "email" ? "" : "gap-6"}`}
+      >
+        <WrappedIntro />
+        {profile.signedInAt && (
+          <WrappedCheckIn
+            signedInAt={new Date(profile.signedInAt)}
+            order={profile.checkInOrder}
+          />
+        )}
+        {submitted && (
+          <WrappedProject
+            name={submitted.name}
+            tracks={submitted.tracks}
+            submittedAt={submitted.submittedAt}
+            myCommits={github?.mine.length ?? null}
+            teamCommits={github?.teamCommits ?? null}
+            myRank={github?.myRank ?? null}
+            peakHour={github?.peakHour ?? null}
+            hourHistogram={github?.hourHistogram ?? null}
+          />
+        )}
+        {mostScans && (
+          <WrappedActivities
+            mostScansDay={mostScans.day}
+            mostScansDayCount={mostScans.count}
+            attended={events
+              .filter((s) =>
+                ["activity", "workshop", "sponsor_workshop"].includes(s.type),
+              )
+              .map((s) => s.name)}
+            activities={activities}
+            workshops={count("workshop", "sponsor_workshop")}
+            meals={meals}
+          />
+        )}
+        {scans.length > 0 && (
+          <WrappedScavenger
+            earned={scavenger.earned}
+            topEvents={[...pointsByItem.values()]
+              .sort((a, b) => b.points - a.points)
+              .map((e) => e.name)}
+          />
+        )}
+        {view === "email" && <WrappedEmailEnd href={portalHref} {...card} />}
+        {view === "email" && showAttachment && (
+          <div className="mt-8 flex w-full flex-col items-center gap-2">
+            <p className="m-0 text-sm font-medium uppercase tracking-wide text-[#4a5d73]">
+              Attached image
+            </p>
+            <WrappedShareCard {...card} />
+          </div>
+        )}
+      </div>
+    </ViewContext.Provider>
+  );
+}
