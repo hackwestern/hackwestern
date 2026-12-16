@@ -29,7 +29,7 @@ import {
 } from "~/lib/wrapped";
 
 // Check-ins were tracked through a scavenger hunt check-in item.
-export const checkIns = db
+const checkIns = db
   .select({
     userId: scavengerHuntScans.userId,
     signedInAt: sql<Date>`min(${scavengerHuntScans.createdAt})`
@@ -61,7 +61,7 @@ async function earnedOfCheckedIn(): Promise<number[]> {
 }
 
 /** All wrapped data for a hacker. */
-export async function wrappedData(userId: string) {
+async function wrappedData(userId: string) {
   const [row] = await db
     .select({
       id: users.id,
