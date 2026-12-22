@@ -214,7 +214,6 @@ describe("wrapped router", () => {
     expect(Object.keys(mine.project!).sort()).toEqual([
       "mine",
       "name",
-      "submittedAt",
       "teamCommits",
       "tracks",
     ]);

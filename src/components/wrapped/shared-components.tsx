@@ -366,47 +366,37 @@ function tracksFont(tracks: string[], max: number) {
 
 type At = [x: number, y: number, rotate: number];
 
-// Note centers and rotations. Email is from Figma; portal stacks them in two columns.
+// Note rotations, from Figma.
+const ROTATE = {
+  tracks: 3.38,
+  commits: -6.22,
+  rank: 6.77,
+  peakHour: 12.02,
+  histogram: -12.96,
+};
+
 const PROJECT_LAYOUT: Record<
   "email" | "portal",
   {
     width: number;
     height: number;
     titleTop: number;
-    tracks: At;
-    submitted: At;
-    commits: At;
-    rank: At;
-    peakHour: At;
-    histogram: At;
   }
 > = {
   email: {
     width: EMAIL_WIDTH,
     height: 486,
     titleTop: 43,
-    tracks: [114.01, 202.84, 3.38],
-    submitted: [264.01, 219.77, -8.38],
-    commits: [140.91, 320.71, -6.22],
-    rank: [413.62, 204.25, 6.77],
-    peakHour: [269.33, 361.23, 12.02],
-    histogram: [419.39, 329.69, -12.96],
   },
   portal: {
     width: PORTAL_WIDTH,
     height: 852,
     // Below the portal's Share and close buttons.
     titleTop: 64,
-    tracks: [110, 260, 3.38],
-    submitted: [283, 270, -8.38],
-    commits: [110, 440, -6.22],
-    rank: [283, 440, 6.77],
-    peakHour: [110, 620, 12.02],
-    histogram: [275, 620, -12.96],
   },
 };
 
-/** Note centers when some notes are hidden: even rows, so there are no gaps. */
+/** Note centers for however many notes are shown: even rows, no gaps. */
 function noteSpots(count: number, width: number): [x: number, y: number][] {
   const email = width === EMAIL_WIDTH;
   const perRow = email && count !== 4 ? 3 : 2;
@@ -429,7 +419,6 @@ function ProjectSlide({
   layout: l,
   name,
   tracks,
-  submittedAt,
   teamCommits,
   mine,
 }: ProjectProps & { layout: (typeof PROJECT_LAYOUT)["email"] }) {
@@ -437,7 +426,6 @@ function ProjectSlide({
   // Only the notes we have data for.
   const has = {
     tracks: tracks.length > 0,
-    submitted: submittedAt !== null,
     rank: mine?.rank != null,
     commits: teamCommits !== null,
     peakHour: mine?.peakHour != null,
@@ -445,12 +433,10 @@ function ProjectSlide({
   };
   type Note = keyof typeof has;
   const shown = (Object.keys(has) as Note[]).filter((n) => has[n]);
-  const all = shown.length === Object.keys(has).length;
   const spots = noteSpots(shown.length, l.width);
   const at = (note: Note) => {
-    const [x, y, rotate] = l[note];
-    const spot = spots[shown.indexOf(note)];
-    return all || !spot ? { x, y, rotate } : { x: spot[0], y: spot[1], rotate };
+    const [x, y] = spots[shown.indexOf(note)] ?? [0, 0];
+    return { x, y, rotate: ROTATE[note] };
   };
   const titleLeft = (l.width - 299) / 2;
   return (
@@ -526,20 +512,6 @@ function ProjectSlide({
               total team commits
             </p>
             <p className="m-0 text-[29.125px]">{teamCommits}</p>
-          </div>
-        </Spot>
-      )}
-
-      {submittedAt && (
-        <Spot {...at("submitted")}>
-          <div className={`${NOTE} relative bg-[#f4deed] text-[#d26d97]`}>
-            <p className="absolute left-[11.95px] right-[28.67px] top-[11.56px] m-0 text-[10.581px] tracking-[-0.2116px]">
-              you submitted your project on{" "}
-              {formatEventTime(submittedAt, { weekday: "long" })} at
-            </p>
-            <p className="absolute left-[10.56px] top-[57.75px] m-0 whitespace-nowrap text-[22.51px] tracking-[-0.4502px]">
-              {eventTime(submittedAt)}
-            </p>
           </div>
         </Spot>
       )}
