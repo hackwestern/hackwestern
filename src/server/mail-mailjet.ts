@@ -18,7 +18,8 @@ export interface EmailFile {
 
 export interface SendEmailResult {
   data: { delivered: string[]; queued: string[]; bounced: string[] } | null;
-  error: { message: string } | null;
+  /** `rejected`: Mailjet answered that it did not take the email. */
+  error: { message: string; rejected?: boolean } | null;
 }
 
 /** Mailjet API key + secret for the sending (sub)account. */
@@ -149,6 +150,7 @@ export async function sendViaMailjet(
         data: null,
         error: {
           message: `Mailjet API error ${response.status}: ${errorBody}`,
+          rejected: response.status < 500,
         },
       };
     }
@@ -161,7 +163,10 @@ export async function sendViaMailjet(
       const reason =
         message?.Errors?.[0]?.ErrorMessage ?? "Mailjet send failed";
       console.error("Mailjet send rejected:", message?.Errors);
-      return { data: null, error: { message: reason } };
+      return {
+        data: null,
+        error: { message: reason, rejected: message?.Status === "error" },
+      };
     }
 
     const delivered = (message.To ?? [])
