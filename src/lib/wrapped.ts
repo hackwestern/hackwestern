@@ -1,5 +1,6 @@
 import { type LoggedCommit } from "~/utils/github";
 import { formatEventTime } from "~/lib/date";
+import { type wrappedData } from "~/server/api/routers/wrapped";
 
 export const MISSING_FLAGS = {
   no_application: "No application",
@@ -148,3 +149,49 @@ export function missingFlags(h: {
   if (h.scans === 0) flags.push("no_scans");
   return flags;
 }
+
+/**
+ * The part of a hacker's wrapped that the slides and the share card show. All
+ * a hacker's browser or the email render page gets: the rest (emails, ids,
+ * teammates, judging, cheat-check flags) is for organizers.
+ */
+export function slideData({
+  profile,
+  scavenger,
+  team,
+  github,
+}: Awaited<ReturnType<typeof wrappedData>>) {
+  const submitted = team && team.submissionStatus !== "draft" ? team : null;
+  return {
+    profile: {
+      firstName: profile.firstName,
+      signedInAt: profile.signedInAt,
+      checkInOrder: profile.checkInOrder,
+      horseId: profile.horseId,
+    },
+    scavenger: {
+      earned: scavenger.earned,
+      scans: scavenger.scans
+        .filter((s) => s.itemId !== CHECK_IN_ITEM_ID)
+        .map(({ name, type, points, at }) => ({ name, type, points, at })),
+    },
+    project: submitted && {
+      name: submitted.name,
+      tracks: submitted.tracks,
+      submittedAt: submitted.submittedAt,
+      teamCommits: github?.teamCommits ?? null,
+      // No commits matched usually means a missing or different Github
+      // username, so show nothing instead of "0 commits".
+      mine: github?.mine.length
+        ? {
+            commits: github.mine.length,
+            rank: github.myRank,
+            peakHour: github.peakHour,
+            hourHistogram: github.hourHistogram,
+          }
+        : null,
+    },
+  };
+}
+
+export type SlideData = ReturnType<typeof slideData>;

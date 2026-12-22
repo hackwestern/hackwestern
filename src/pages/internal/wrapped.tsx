@@ -4,7 +4,7 @@ import SEO from "~/components/seo";
 import { InternalPage } from "~/components/internals/page-shell";
 import { WrappedHacker } from "~/components/internals/wrapped-hacker-data";
 import { WrappedSlides } from "~/components/wrapped/shared-components";
-import { MISSING_FLAGS, type MissingFlag } from "~/lib/wrapped";
+import { MISSING_FLAGS, slideData, type MissingFlag } from "~/lib/wrapped";
 import { api } from "~/utils/api";
 import { authRedirectOrganizer } from "~/utils/redirect";
 
@@ -41,7 +41,7 @@ function WrappedPreview({ userId }: { userId: string }) {
         ))}
       </div>
       <WrappedSlides
-        data={q.data}
+        data={slideData(q.data)}
         view={view}
         portalHref="/live?wrapped=1"
         showAttachment

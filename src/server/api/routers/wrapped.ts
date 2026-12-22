@@ -1,5 +1,15 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, inArray, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import {
   createTRPCRouter,
@@ -9,6 +19,7 @@ import {
 import { db, extractRows } from "~/server/db";
 import {
   applications,
+  dayOfRegistrations,
   scavengerHuntItems,
   scavengerHuntRedemptions,
   scavengerHuntRewards,
@@ -26,19 +37,39 @@ import {
   githubLogin,
   missingFlags,
   percentile,
+  slideData,
 } from "~/lib/wrapped";
 
-// Check-ins were tracked through a scavenger hunt check-in item.
+// Every hacker who checked in, and when. Check-ins were tracked through a
+// scavenger hunt check-in item; a manual sign-in counts too. Organizers and
+// sponsors can scan items as well, so they are left out here.
 export const checkIns = db
   .select({
-    userId: scavengerHuntScans.userId,
-    signedInAt: sql<Date>`min(${scavengerHuntScans.createdAt})`
-      .mapWith(scavengerHuntScans.createdAt)
-      .as("signed_in_at"),
+    userId: users.id,
+    signedInAt:
+      sql<Date>`least(min(${scavengerHuntScans.createdAt}), min(${dayOfRegistrations.signedInAt}))`
+        .mapWith(scavengerHuntScans.createdAt)
+        .as("signed_in_at"),
   })
-  .from(scavengerHuntScans)
-  .where(eq(scavengerHuntScans.itemId, CHECK_IN_ITEM_ID))
-  .groupBy(scavengerHuntScans.userId)
+  .from(users)
+  .leftJoin(
+    scavengerHuntScans,
+    and(
+      eq(scavengerHuntScans.userId, users.id),
+      eq(scavengerHuntScans.itemId, CHECK_IN_ITEM_ID),
+    ),
+  )
+  .leftJoin(dayOfRegistrations, eq(dayOfRegistrations.userId, users.id))
+  .where(
+    and(
+      eq(users.type, "hacker"),
+      or(
+        isNotNull(scavengerHuntScans.userId),
+        isNotNull(dayOfRegistrations.signedInAt),
+      ),
+    ),
+  )
+  .groupBy(users.id)
   .as("check_ins");
 const checkedIn = eq(checkIns.userId, users.id);
 
@@ -46,10 +77,9 @@ const displayName = (u: {
   firstName: string | null;
   lastName: string | null;
   name: string | null;
-  email: string;
 }) => {
   const full = [u.firstName, u.lastName].filter(Boolean).join(" ");
-  return full !== "" ? full : (u.name ?? u.email);
+  return full !== "" ? full : u.name;
 };
 
 async function earnedOfCheckedIn(): Promise<number[]> {
@@ -146,7 +176,7 @@ export async function wrappedData(userId: string) {
   };
   const profile = {
     id: row.id,
-    name: displayName(row),
+    name: displayName(row) ?? row.email,
     firstName: row.firstName,
     email: row.email,
     hackerId: row.hackerId,
@@ -168,10 +198,11 @@ export async function wrappedData(userId: string) {
       .select({
         id: users.id,
         name: users.name,
-        email: users.email,
+        type: users.type,
         hackerId: users.hackerId,
         firstName: applications.firstName,
         lastName: applications.lastName,
+        githubLink: applications.githubLink,
         signedInAt: checkIns.signedInAt,
       })
       .from(users)
@@ -219,6 +250,9 @@ export async function wrappedData(userId: string) {
       byAuthor.set(who.toLowerCase(), row);
     }
     const mine = commitsBy(log, login);
+    const teamLogins = teammates
+      .filter((t) => t.type === "hacker")
+      .map((t) => githubLogin(t.githubLink));
     const contributors = [...byAuthor]
       .map(([key, r]) => ({
         key,
@@ -227,13 +261,19 @@ export async function wrappedData(userId: string) {
       }))
       .sort((a, b) => b.commits - a.commits);
     github = {
-      teamCommits: log.length,
+      teamCommits: log.filter((c) => !c.author?.login.endsWith("[bot]")).length,
       branches: [...new Set(log.flatMap((c) => c.branches))].sort(),
       contributors,
-      // Rank in the team by commits
-      myRank: mine.length
-        ? contributors.filter((c) => c.commits > mine.length).length + 1
-        : null,
+      // Rank by commits among the hackers on the team, not bots or outside
+      // contributors. Unknown if a teammate's commits can't be matched, and
+      // left out for a team of one.
+      myRank:
+        mine.length &&
+        teamLogins.length > 1 &&
+        teamLogins.every((l) => l !== null)
+          ? teamLogins.filter((l) => commitsBy(log, l).length > mine.length)
+              .length + 1
+          : null,
       ...commitHours(mine.map((c) => c.commit.author.date)),
       mine: mine
         .map((c) => ({
@@ -269,7 +309,7 @@ export async function wrappedData(userId: string) {
         .filter((t) => t.id !== row.id)
         .map((t) => ({
           id: t.id,
-          name: displayName(t),
+          name: displayName(t) ?? "No name",
           hackerId: t.hackerId,
           checkedIn: !!t.signedInAt,
         })),
@@ -359,7 +399,7 @@ export const wrappedRouter = createTRPCRouter({
         const login = githubLogin(r.githubLink);
         return {
           id: r.id,
-          name: displayName(r),
+          name: displayName(r) ?? r.email,
           email: r.email,
           hackerId: r.hackerId,
           teamName: team?.name ?? null,
@@ -394,11 +434,8 @@ export const wrappedRouter = createTRPCRouter({
     return !!row;
   }),
 
-  // The signed-in hacker's own wrapped. Cheat-check flags stay organizer-only.
-  mine: protectedProcedure.query(async ({ ctx }) => {
-    const data = await wrappedData(ctx.session.user.id);
-    return data.team
-      ? { ...data, team: { ...data.team, importFlags: [] } }
-      : data;
-  }),
+  // The signed-in hacker's own wrapped: only what the slides show.
+  mine: protectedProcedure.query(async ({ ctx }) =>
+    slideData(await wrappedData(ctx.session.user.id)),
+  ),
 });

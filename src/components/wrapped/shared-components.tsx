@@ -13,8 +13,7 @@ import {
 import { getHorse } from "~/constants/realms";
 import { hourLabel, ordinal } from "~/components/internals/wrapped-hacker-data";
 import { formatEventTime } from "~/lib/date";
-import { CHECK_IN_ITEM_ID, mostScansDay } from "~/lib/wrapped";
-import { type RouterOutputs } from "~/utils/api";
+import { mostScansDay, type SlideData } from "~/lib/wrapped";
 
 const dmMono = localFont({
   src: [
@@ -79,7 +78,11 @@ export function WrappedFrame({
     <div
       ref={outer}
       className="mx-auto w-full"
-      style={{ maxWidth, height: (height ?? contentHeight) * scale }}
+      // Whole pixels, or a picture of the slide gets a light line at its edge.
+      style={{
+        maxWidth,
+        height: Math.floor((height ?? contentHeight) * scale),
+      }}
     >
       <div
         ref={inner}
@@ -174,7 +177,7 @@ function Views({ portal, email }: { portal: ReactNode; email: ReactNode }) {
 }
 
 const introText = (firstName: string | null) =>
-  `Hey ${firstName?.trim() ? firstName.trim() : "hacker"},\n\nThank you for being part of Hack Western 13! We hope you left with something new, whether that’s a project, a skill, or a friend. \n\nWe’ll see you on our next adventure!`;
+  `Hey ${firstName?.trim() ? firstName.trim() : "hacker"},\n\nThank you for being part of Hack Western! We hope you left with something new, whether that’s a project, a skill, or a friend. \n\nWe’ll see you on our next adventure!`;
 
 function IntroNote({
   fontSize,
@@ -219,7 +222,7 @@ export function WrappedIntro({ firstName }: { firstName: string | null }) {
       email={
         <WrappedFrame width={EMAIL_WIDTH} height={486} className="bg-[#394a26]">
           <p className="absolute left-[104.5px] top-[63px] m-0 text-[40px] font-medium uppercase leading-[40px] tracking-[-0.8px] text-[#c5bbf0]">
-            Hack western 13,
+            Hack western,
             <br />
             Wrapped
           </p>
@@ -244,9 +247,9 @@ export function WrappedIntro({ firstName }: { firstName: string | null }) {
           className="bg-[#394a26]"
         >
           <p className="absolute left-[45px] top-[213px] m-0 text-[40px] font-medium uppercase leading-[40px] tracking-[-0.8px] text-[#c5bbf0]">
-            Hack western
+            Hack western,
             <br />
-            13, Wrapped
+            Wrapped
           </p>
           <p className="absolute left-[47px] top-[301px] m-0 w-[299px] text-[11px] uppercase tracking-[-0.22px] text-[#add6f7]">
             Thank you For a weekend of memories!
@@ -341,6 +344,26 @@ function fitFont(text: string, width: number, max: number, lines: number) {
   return { fontSize, letterSpacing: fontSize * -0.02 };
 }
 
+/** Project name font: two lines like Figma, more only if a long name needs it. */
+const titleFont = (name: string, width: number) =>
+  [2, 3, 4]
+    .map((lines) => fitFont(name, width, Math.min(32, 74 / 1.1 / lines), lines))
+    .reduce((a, b) => (b.fontSize > a.fontSize ? b : a));
+
+/** The largest font, up to `max`, at which every track fits on its note. */
+function tracksFont(tracks: string[], max: number) {
+  const [width, height] = [84, 104];
+  let fontSize = max;
+  const lines = () =>
+    tracks.reduce(
+      // Words wrap early, so count a little less than the full width.
+      (sum, t) => sum + Math.ceil((t.length * 0.58 * fontSize) / (width * 0.8)),
+      1,
+    );
+  while (fontSize > 6 && lines() * fontSize * 1.5 > height) fontSize -= 0.5;
+  return { fontSize, letterSpacing: fontSize * -0.02 };
+}
+
 type At = [x: number, y: number, rotate: number];
 
 // Note centers and rotations. Email is from Figma; portal stacks them in two columns.
@@ -349,6 +372,7 @@ const PROJECT_LAYOUT: Record<
   {
     width: number;
     height: number;
+    titleTop: number;
     tracks: At;
     submitted: At;
     commits: At;
@@ -360,6 +384,7 @@ const PROJECT_LAYOUT: Record<
   email: {
     width: EMAIL_WIDTH,
     height: 486,
+    titleTop: 43,
     tracks: [114.01, 202.84, 3.38],
     submitted: [264.01, 219.77, -8.38],
     commits: [140.91, 320.71, -6.22],
@@ -370,6 +395,8 @@ const PROJECT_LAYOUT: Record<
   portal: {
     width: PORTAL_WIDTH,
     height: 852,
+    // Below the portal's Share and close buttons.
+    titleTop: 64,
     tracks: [110, 260, 3.38],
     submitted: [283, 270, -8.38],
     commits: [110, 440, -6.22],
@@ -379,137 +406,174 @@ const PROJECT_LAYOUT: Record<
   },
 };
 
-type ProjectProps = {
-  name: string;
-  tracks: string[];
-  submittedAt: Date | null;
-  myCommits: number | null;
-  teamCommits: number | null;
-  myRank: number | null;
-  peakHour: number | null;
-  hourHistogram: number[] | null;
-};
+/** Note centers when some notes are hidden: even rows, so there are no gaps. */
+function noteSpots(count: number, width: number): [x: number, y: number][] {
+  const email = width === EMAIL_WIDTH;
+  const perRow = email && count !== 4 ? 3 : 2;
+  const [gapX, gapY] = email ? [175, 155] : [173, 180];
+  const rows = Math.ceil(count / perRow);
+  const middle = email ? 295 : 440;
+  return Array.from({ length: count }, (_, i) => {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, count - row * perRow);
+    return [
+      width / 2 + ((i % perRow) - (inRow - 1) / 2) * gapX,
+      middle + (row - (rows - 1) / 2) * gapY,
+    ];
+  });
+}
+
+type ProjectProps = NonNullable<SlideData["project"]>;
 
 function ProjectSlide({
   layout: l,
   name,
   tracks,
   submittedAt,
-  myCommits,
   teamCommits,
-  myRank,
-  peakHour,
-  hourHistogram,
+  mine,
 }: ProjectProps & { layout: (typeof PROJECT_LAYOUT)["email"] }) {
-  const peak = Math.max(1, ...(hourHistogram ?? []));
-  const at = ([x, y, rotate]: At) => ({ x, y, rotate });
+  const peak = Math.max(1, ...(mine?.hourHistogram ?? []));
+  // Only the notes we have data for.
+  const has = {
+    tracks: tracks.length > 0,
+    submitted: submittedAt !== null,
+    rank: mine?.rank != null,
+    commits: teamCommits !== null,
+    peakHour: mine?.peakHour != null,
+    histogram: mine !== null,
+  };
+  type Note = keyof typeof has;
+  const shown = (Object.keys(has) as Note[]).filter((n) => has[n]);
+  const all = shown.length === Object.keys(has).length;
+  const spots = noteSpots(shown.length, l.width);
+  const at = (note: Note) => {
+    const [x, y, rotate] = l[note];
+    const spot = spots[shown.indexOf(note)];
+    return all || !spot ? { x, y, rotate } : { x: spot[0], y: spot[1], rotate };
+  };
   const titleLeft = (l.width - 299) / 2;
   return (
     <WrappedFrame width={l.width} height={l.height} className="bg-[#d26d97]">
       <p
-        className="absolute top-[43px] m-0 w-[299px] text-center text-[16px] uppercase tracking-[-0.32px] text-[#add6f7]"
-        style={{ left: titleLeft }}
+        className="absolute m-0 w-[299px] text-center text-[16px] uppercase tracking-[-0.32px] text-[#add6f7]"
+        style={{ left: titleLeft, top: l.titleTop }}
       >
         Your project
       </p>
       <p
-        className="absolute left-[30px] top-[64px] m-0 text-center font-medium uppercase leading-[1.1] text-[#add6f7] [overflow-wrap:anywhere]"
+        className="absolute left-[30px] m-0 text-center font-medium uppercase leading-[1.1] text-[#add6f7] [overflow-wrap:anywhere]"
         style={{
           width: l.width - 60,
-          ...fitFont(name, l.width - 60, 32, 2),
+          top: l.titleTop + 21,
+          ...titleFont(name, l.width - 60),
         }}
       >
         {name}
       </p>
 
-      <Spot {...at(l.histogram)}>
-        <div className="flex h-[109.182px] w-[173.297px] items-center justify-center bg-[#42613a]">
-          <div className="flex h-[93.757px] w-[152.278px] flex-col bg-white px-[8px] pb-[6px] pt-[8px]">
-            <div className="flex flex-1 items-end gap-[1px]">
-              {(hourHistogram ?? []).map((n, hour) => (
-                <div
-                  key={hour}
-                  className="flex-1 bg-[#d26d97]"
-                  style={{ height: `${(100 * n) / peak}%` }}
-                />
-              ))}
+      {mine && (
+        <Spot {...at("histogram")}>
+          <div className="flex h-[109.182px] w-[173.297px] items-center justify-center bg-[#42613a]">
+            <div className="flex h-[93.757px] w-[152.278px] flex-col bg-white px-[8px] pb-[6px] pt-[8px]">
+              <div className="flex flex-1 items-end gap-[1px]">
+                {mine.hourHistogram.map((n, hour) => (
+                  <div
+                    key={hour}
+                    className="flex-1 bg-[#d26d97]"
+                    style={{ height: `${(100 * n) / peak}%` }}
+                  />
+                ))}
+              </div>
+              <p className="m-0 mt-[4px] text-[8px] tracking-[-0.16px] text-[#d26d97]">
+                your commits by hour
+              </p>
             </div>
-            <p className="m-0 mt-[4px] text-[8px] tracking-[-0.16px] text-[#d26d97]">
-              your commits by hour
+          </div>
+        </Spot>
+      )}
+
+      {has.tracks && (
+        <Spot {...at("tracks")}>
+          <div
+            className={`${NOTE} bg-[#add6f7] p-[11.89px] leading-normal text-[#485f7e]`}
+            style={tracksFont(tracks, 12.679)}
+          >
+            <p className="m-0">your tracks</p>
+            <ul className="m-0 list-disc ps-[19px]">
+              {tracks.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        </Spot>
+      )}
+
+      {has.commits && (
+        <Spot {...at("commits")}>
+          <div
+            className={`${NOTE} flex flex-col bg-[#cad953] px-[12px] pt-[10px] text-[#485f7e]`}
+          >
+            {mine && (
+              <>
+                <p className="m-0 whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
+                  total commits
+                </p>
+                <p className="m-0 text-[29.125px]">{mine.commits}</p>
+              </>
+            )}
+            <p className="m-0 mt-[4px] whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
+              total team commits
+            </p>
+            <p className="m-0 text-[29.125px]">{teamCommits}</p>
+          </div>
+        </Spot>
+      )}
+
+      {submittedAt && (
+        <Spot {...at("submitted")}>
+          <div className={`${NOTE} relative bg-[#f4deed] text-[#d26d97]`}>
+            <p className="absolute left-[11.95px] right-[28.67px] top-[11.56px] m-0 text-[10.581px] tracking-[-0.2116px]">
+              you submitted your project on{" "}
+              {formatEventTime(submittedAt, { weekday: "long" })} at
+            </p>
+            <p className="absolute left-[10.56px] top-[57.75px] m-0 whitespace-nowrap text-[22.51px] tracking-[-0.4502px]">
+              {eventTime(submittedAt)}
             </p>
           </div>
-        </div>
-      </Spot>
+        </Spot>
+      )}
 
-      <Spot {...at(l.tracks)}>
-        <div
-          className={`${NOTE} bg-[#add6f7] p-[11.89px] text-[12.679px] tracking-[-0.2536px] text-[#485f7e]`}
-        >
-          <p className="m-0">your tracks</p>
-          <ul className="m-0 list-disc ps-[19px]">
-            {tracks.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </div>
-      </Spot>
+      {mine?.peakHour != null && (
+        <Spot {...at("peakHour")}>
+          <div
+            className={`${NOTE} flex flex-col bg-[#b6a7f5] px-[12px] pt-[14px] text-[11.631px] tracking-[-0.2326px] text-[#902954]`}
+          >
+            <p className="m-0">you committed the most at</p>
+            <p className="m-0 text-[39.089px] tracking-normal">
+              {hourLabel(mine.peakHour)}
+            </p>
+          </div>
+        </Spot>
+      )}
 
-      <Spot {...at(l.commits)}>
-        <div
-          className={`${NOTE} flex flex-col bg-[#cad953] px-[12px] pt-[10px] text-[#485f7e]`}
-        >
-          <p className="m-0 whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
-            total commits
-          </p>
-          <p className="m-0 text-[29.125px]">{myCommits ?? "—"}</p>
-          <p className="m-0 mt-[4px] whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
-            total team commits
-          </p>
-          <p className="m-0 text-[29.125px]">{teamCommits ?? "—"}</p>
-        </div>
-      </Spot>
-
-      <Spot {...at(l.submitted)}>
-        <div className={`${NOTE} relative bg-[#f4deed] text-[#d26d97]`}>
-          <p className="absolute left-[11.95px] right-[28.67px] top-[11.56px] m-0 text-[10.581px] tracking-[-0.2116px]">
-            you submitted your project on{" "}
-            {submittedAt
-              ? formatEventTime(submittedAt, { weekday: "long" })
-              : "—"}{" "}
-            at
-          </p>
-          <p className="absolute left-[10.56px] top-[57.75px] m-0 whitespace-nowrap text-[22.51px] tracking-[-0.4502px]">
-            {submittedAt ? eventTime(submittedAt) : "—"}
-          </p>
-        </div>
-      </Spot>
-
-      <Spot {...at(l.peakHour)}>
-        <div
-          className={`${NOTE} flex flex-col bg-[#b6a7f5] px-[12px] pt-[14px] text-[11.631px] tracking-[-0.2326px] text-[#902954]`}
-        >
-          <p className="m-0">you committed the most at</p>
-          <p className="m-0 text-[39.089px] tracking-normal">
-            {peakHour === null ? "—" : hourLabel(peakHour)}
-          </p>
-        </div>
-      </Spot>
-
-      <Spot {...at(l.rank)}>
-        <div
-          className={`${NOTE} relative bg-[#602b00] text-[11.631px] tracking-[-0.2326px] text-[#cf6b1a]`}
-        >
-          <p className="absolute left-[11.56px] right-[20.52px] top-[12.75px] m-0">
-            in your team, you ranked
-          </p>
-          <p className="absolute left-[11.56px] top-[36px] m-0 text-[39.089px] tracking-normal">
-            #{myRank ?? "—"}
-          </p>
-          <p className="absolute left-[11.56px] right-[20.52px] top-[89.75px] m-0">
-            for number of commits
-          </p>
-        </div>
-      </Spot>
+      {mine?.rank != null && (
+        <Spot {...at("rank")}>
+          <div
+            className={`${NOTE} relative bg-[#602b00] text-[11.631px] tracking-[-0.2326px] text-[#cf6b1a]`}
+          >
+            <p className="absolute left-[11.56px] right-[20.52px] top-[12.75px] m-0">
+              in your team, you ranked
+            </p>
+            <p className="absolute left-[11.56px] top-[36px] m-0 text-[39.089px] tracking-normal">
+              #{mine.rank}
+            </p>
+            <p className="absolute left-[11.56px] right-[20.52px] top-[89.75px] m-0">
+              for number of commits
+            </p>
+          </div>
+        </Spot>
+      )}
     </WrappedFrame>
   );
 }
@@ -538,6 +602,7 @@ function AttendedEvents({
     if (shown > 1 && (ref.current?.offsetHeight ?? 0) > maxHeight)
       setShown(shown - 1);
   }, [shown, maxHeight]);
+  if (names.length === 0) return null;
   return (
     <div ref={ref}>
       <p className="m-0 font-medium">You attended</p>
@@ -587,10 +652,11 @@ const ACTIVITIES_LAYOUT = {
   portal: {
     width: PORTAL_WIDTH,
     height: 852,
-    title: [66.5, 41],
-    calendar: [196.5, 190, -1.53],
-    horseNote: [285, 252, -5.79],
-    attended: [30, 300, 333],
+    // Below the portal's Share and close buttons.
+    title: [66.5, 60],
+    calendar: [196.5, 209, -1.53],
+    horseNote: [285, 271, -5.79],
+    attended: [30, 319, 333],
     line: 650,
     cards: [
       [72, 750, -3.74],
@@ -759,7 +825,8 @@ function NoteStack({
           className="relative h-[208px] w-[205.109px] overflow-hidden p-[15px] text-[16px] tracking-[-0.32px]"
           style={{ backgroundColor: note.bg, color: note.ink }}
         >
-          {events[NOTES.length - 1 - i]}
+          {/* Two lines at most, or it runs into the drawing. */}
+          <p className="m-0 line-clamp-2">{events[NOTES.length - 1 - i]}</p>
           <pre
             className="absolute m-0 font-[inherit] leading-normal"
             style={{ left: note.art[0], top: note.art[1] }}
@@ -923,7 +990,7 @@ export function WrappedShareCard({
           <HorseSticker height={60} />
         </div>
         <p className="m-0 whitespace-nowrap text-[30.539px] font-medium uppercase leading-none tracking-[-0.6108px] text-[#28201c]">
-          My Hack western 13,
+          My Hack western,
           <br />
           Wrapped
         </p>
@@ -935,7 +1002,7 @@ export function WrappedShareCard({
             <div key={i} className="size-[8.5px] bg-[#a2ae43]" />
           ))}
         </div>
-        {horse && (
+        {horse ? (
           <Image
             src={horse.asset}
             alt=""
@@ -943,14 +1010,18 @@ export function WrappedShareCard({
             height={170}
             className="h-[160px] w-auto object-contain"
           />
+        ) : (
+          <HorseSticker height={140} />
         )}
       </div>
 
       <div className="relative flex w-full flex-col gap-[36px] font-medium uppercase">
         {project && <Stat label="my Project" value={project} />}
         <div className="flex items-center gap-[48px] whitespace-nowrap">
-          <Stat label="Total Meals" value={meals} />
-          <Stat label="Total Activities" value={activities} />
+          {meals > 0 && <Stat label="Total Meals" value={meals} />}
+          {activities > 0 && (
+            <Stat label="Total Activities" value={activities} />
+          )}
         </div>
       </div>
 
@@ -976,7 +1047,7 @@ export function WrappedEmailEnd({
       className="flex flex-col items-center gap-[29px] bg-[#394a26] pb-[70px] pt-[88.89px]"
     >
       <p className="m-0 w-[422.514px] text-center text-[30px] font-medium uppercase leading-[40px] tracking-[-0.6px] text-[#c5bbf0]">
-        Thank you for being a part of Hack Western 13!
+        Thank you for being a part of Hack Western!
       </p>
       <a
         href={href}
@@ -993,25 +1064,20 @@ export function WrappedEmailEnd({
   );
 }
 
-type WrappedData = RouterOutputs["wrapped"]["hacker"];
-
-function scavengerEvents(data: WrappedData) {
-  const scans = data.scavenger.scans.filter(
-    (s) => s.itemId !== CHECK_IN_ITEM_ID,
-  );
+function scavengerEvents(data: SlideData) {
+  const { scans } = data.scavenger;
   // A win is a second scan of the same item, so count each event once.
-  const events = [...new Map(scans.map((s) => [s.itemId, s])).values()];
+  const events = [...new Map(scans.map((s) => [s.name, s])).values()];
   const count = (...types: string[]) =>
     events.filter((s) => types.includes(s.type)).length;
   return { scans, events, count };
 }
 
-export function shareCardProps(data: WrappedData): ShareProps {
+export function shareCardProps(data: SlideData): ShareProps {
   const { count } = scavengerEvents(data);
-  const { team } = data;
   return {
     horseId: data.profile.horseId,
-    project: team && team.submissionStatus !== "draft" ? team.name : null,
+    project: data.project?.name ?? null,
     meals: count("meal"),
     activities: count("activity"),
   };
@@ -1024,25 +1090,25 @@ export function WrappedSlides({
   portalHref,
   showAttachment = false,
 }: {
-  data: WrappedData;
+  data: SlideData;
   view?: WrappedView;
   /** Where the email's share card links to: the portal with the wrapped open. */
   portalHref: string;
   /** Email preview: also show the share card image attached to the email. */
   showAttachment?: boolean;
 }) {
-  const { profile, scavenger, team, github } = data;
+  const { profile, scavenger, project } = data;
   const { scans, events, count } = scavengerEvents(data);
-  const pointsByItem = new Map<number, { name: string; points: number }>();
-  for (const s of scans) {
-    const e = pointsByItem.get(s.itemId) ?? { name: s.name, points: 0 };
-    e.points += s.points;
-    pointsByItem.set(s.itemId, e);
-  }
+  const pointsByEvent = new Map<string, number>();
+  for (const s of scans)
+    pointsByEvent.set(s.name, (pointsByEvent.get(s.name) ?? 0) + s.points);
+  const topEvents = [...pointsByEvent]
+    .filter(([, points]) => points > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([name]) => name);
   const card = shareCardProps(data);
   const { meals, activities } = card;
-  const mostScans = mostScansDay(events.map((s) => new Date(s.at)));
-  const submitted = team && team.submissionStatus !== "draft" ? team : null;
+  const mostScans = mostScansDay(scans.map((s) => new Date(s.at)));
 
   return (
     <ViewContext.Provider value={view}>
@@ -1054,18 +1120,7 @@ export function WrappedSlides({
             order={profile.checkInOrder}
           />
         )}
-        {submitted && (
-          <WrappedProject
-            name={submitted.name}
-            tracks={submitted.tracks}
-            submittedAt={submitted.submittedAt}
-            myCommits={github?.mine.length ?? null}
-            teamCommits={github?.teamCommits ?? null}
-            myRank={github?.myRank ?? null}
-            peakHour={github?.peakHour ?? null}
-            hourHistogram={github?.hourHistogram ?? null}
-          />
-        )}
+        {project && <WrappedProject {...project} />}
         {mostScans && (
           <WrappedActivities
             mostScansDay={mostScans.day}
@@ -1080,13 +1135,8 @@ export function WrappedSlides({
             meals={meals}
           />
         )}
-        {scans.length > 0 && (
-          <WrappedScavenger
-            earned={scavenger.earned}
-            topEvents={[...pointsByItem.values()]
-              .sort((a, b) => b.points - a.points)
-              .map((e) => e.name)}
-          />
+        {topEvents.length > 0 && (
+          <WrappedScavenger earned={scavenger.earned} topEvents={topEvents} />
         )}
         {view === "email" && <WrappedEmailEnd href={portalHref} {...card} />}
         {view === "email" && showAttachment && (
