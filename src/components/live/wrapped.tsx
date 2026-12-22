@@ -16,8 +16,8 @@ const overlayButton =
 // panel's ✕ covers the Wrapped's ✕ exactly.
 const closeButton = cn(overlayButton, "w-9 justify-center px-0");
 
-const SHARE_TEXT = "My Hack Western 13 Wrapped! #HackWestern";
-const FILENAME = "hack-western-13-wrapped.png";
+const SHARE_TEXT = "My Hack Western Wrapped! #HackWestern";
+const FILENAME = "hack-western-wrapped.png";
 
 const shareOption =
   "flex flex-col items-center gap-1.5 text-xs font-medium text-white disabled:opacity-50";
@@ -34,13 +34,14 @@ const SharePanel = ({
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [image, setImage] = useState<{ url: string; file: File } | null>(null);
+  const [failed, setFailed] = useState(false);
 
   // Made when the panel opens: phones only allow the share sheet right after
   // a tap, so the image must be ready before the tap.
   useEffect(() => {
     const node = cardRef.current;
-    if (!node) return;
-    void (async () => {
+    if (!node || failed) return;
+    (async () => {
       // Wait for the horse and other pictures, or they are missing from it.
       await Promise.all(
         [...node.querySelectorAll("img")].map((img) =>
@@ -53,8 +54,8 @@ const SharePanel = ({
         url,
         file: new File([blob], FILENAME, { type: "image/png" }),
       });
-    })();
-  }, []);
+    })().catch(() => setFailed(true));
+  }, [failed]);
 
   const download = () => {
     if (!image) return;
@@ -95,6 +96,15 @@ const SharePanel = ({
       <div ref={cardRef} className="w-full max-w-[380px]">
         <WrappedShareCard {...card} />
       </div>
+      {failed && (
+        <button
+          type="button"
+          onClick={() => setFailed(false)}
+          className="text-sm font-medium text-white underline"
+        >
+          Couldn&apos;t make the image. Try again
+        </button>
+      )}
       <div className="flex gap-6">
         <button
           type="button"
@@ -127,9 +137,10 @@ const SharePanel = ({
 
 /** The hacker's Wrapped, full screen over the live Home page. */
 const WrappedOverlay = ({ onClose }: { onClose: () => void }) => {
-  const { data, isLoading } = api.wrapped.mine.useQuery(undefined, {
-    retry: false,
-  });
+  const query = api.wrapped.mine.useQuery(undefined, { retry: false });
+  // The cache isn't split by account, so never show what was there before.
+  const isLoading = !query.isFetchedAfterMount;
+  const data = isLoading ? undefined : query.data;
   const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
@@ -159,7 +170,7 @@ const WrappedOverlay = ({ onClose }: { onClose: () => void }) => {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Your Hack Western 13 Wrapped"
+      aria-label="Your Hack Western Wrapped"
       className="fixed inset-0 z-50 overflow-y-auto overscroll-none bg-black/80"
     >
       <div className="fixed right-4 top-4 z-10 flex gap-2">
@@ -194,7 +205,7 @@ const WrappedOverlay = ({ onClose }: { onClose: () => void }) => {
           />
         ) : (
           <p className="py-16 text-center text-white">
-            Your Wrapped is for hackers who checked in at Hack Western 13.
+            Couldn&apos;t load your Wrapped. Please try again later.
           </p>
         )}
       </div>

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import AddToWallet from "~/components/wallet/add-to-wallet";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import * as QRCode from "qrcode";
 import { useSession, signIn } from "next-auth/react";
 import { api } from "~/utils/api";
@@ -38,6 +38,7 @@ const HackerHome = () => {
     "all" | "activities" | "meals" | "redemptions"
   >("all");
   const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
+  const openedWrapped = useRef(false);
 
   // Fetch scan history
   const { data: scans, isLoading: scansLoading } =
@@ -159,12 +160,13 @@ const HackerHome = () => {
       {checkedIn && (
         <DashboardPanel className="w-full flex-col items-start justify-between gap-4 border border-dashboard-border-default sm:flex-row sm:items-center">
           <h2 className="text-lg font-semibold leading-default text-dashboard-text-heavy">
-            Hack Western 13, Wrapped
+            Hack Western, Wrapped
           </h2>
           <DashboardButton
-            onClick={() =>
-              void router.push("/live?wrapped=1", undefined, { shallow: true })
-            }
+            onClick={() => {
+              openedWrapped.current = true;
+              void router.push("/live?wrapped=1", undefined, { shallow: true });
+            }}
           >
             View my Wrapped
           </DashboardButton>
@@ -173,9 +175,13 @@ const HackerHome = () => {
       {/* In the URL so the email link opens it and Back closes it. */}
       {checkedIn && router.query.wrapped === "1" && (
         <WrappedOverlay
-          onClose={() =>
-            void router.push("/live", undefined, { shallow: true })
-          }
+          key={session.user.id}
+          onClose={() => {
+            // Not another history entry, or Back would open it again.
+            if (openedWrapped.current) router.back();
+            else void router.replace("/live", undefined, { shallow: true });
+            openedWrapped.current = false;
+          }}
         />
       )}
       {checklist && !checklist.hidden && <HackerChecklist data={checklist} />}
