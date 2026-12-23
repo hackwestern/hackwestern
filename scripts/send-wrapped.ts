@@ -238,18 +238,21 @@ async function takePictures(page: Page, userId: string) {
   return { slides, share };
 }
 
+// The same dark green as the first and last slides, so it looks like part of them.
+const buttonRow = `<tr><td align="center" bgcolor="#394a26" style="background:#394a26;padding:8px 20px 40px"><a href="${PORTAL}" style="display:inline-block;background:#c5bbf0;color:#28201c;font-family:'DM Mono',Menlo,Consolas,monospace;font-size:16px;font-weight:bold;line-height:120%;text-decoration:none;padding:14px 28px">Open and share my Wrapped</a></td></tr>`;
+
 function emailHtml(name: string | null, slideCount: number) {
   const rows = Array.from({ length: slideCount }, (_, i) => {
+    const edge = i === 0 || i === slideCount - 1;
     const img = `<img src="cid:slide-${i + 1}" width="563" alt="${i === 0 ? "Your Hack Western Wrapped" : ""}" style="display:block;width:100%;max-width:563px;height:auto;border:0" />`;
-    // The last slide is the share card polaroid; it opens the portal.
-    const cell = i === slideCount - 1 ? `<a href="${PORTAL}">${img}</a>` : img;
-    return `<tr><td style="padding:0">${cell}</td></tr>`;
+    // The first and last slides open the portal, with a button under each.
+    const cell = edge ? `<a href="${PORTAL}">${img}</a>` : img;
+    return `<tr><td style="padding:0">${cell}</td></tr>${edge ? buttonRow : ""}`;
   }).join("");
   return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f4f4">
 <div style="display:none">${name ? `${escapeHtml(name)}, your` : "Your"} Hack Western Wrapped is here.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4"><tr><td align="center">
 <table role="presentation" width="563" cellpadding="0" cellspacing="0" style="width:100%;max-width:563px">${rows}</table>
-<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:separate;line-height:100%;margin:20px auto"><tbody><tr><td align="center" bgcolor="#6C3EBB" role="presentation" style="border:none;border-radius:3px;background:#6C3EBB" valign="middle"><a href="${PORTAL}" style="display:inline-block;background:#6C3EBB;color:#ffffff;font-family:Arial,sans-serif;font-size:13px;font-weight:normal;line-height:120%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;border-radius:3px"><span style="font-size:14px;">See your Wrapped in the portal</span></a></td></tr></tbody></table>
 </td></tr></table></body></html>`;
 }
 

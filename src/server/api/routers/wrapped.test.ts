@@ -210,7 +210,11 @@ describe("wrapped router", () => {
       "horseId",
       "signedInAt",
     ]);
-    expect(Object.keys(mine.scavenger).sort()).toEqual(["earned", "scans"]);
+    expect(Object.keys(mine.scavenger).sort()).toEqual([
+      "earned",
+      "prizes",
+      "scans",
+    ]);
     expect(Object.keys(mine.project!).sort()).toEqual([
       "mine",
       "name",

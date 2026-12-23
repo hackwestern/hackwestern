@@ -884,26 +884,55 @@ function NoteStack({
   });
 }
 
+/** What the hacker spent points on, one line per prize. */
+function PrizesNote({ prizes }: { prizes: string[] }) {
+  const counts = new Map<string, number>();
+  for (const p of prizes) counts.set(p, (counts.get(p) ?? 0) + 1);
+  const lines = [...counts].map(([name, n]) =>
+    n > 1 ? `${name} x${n}` : name,
+  );
+  // Four lines fit: every prize, or three and how many are left.
+  const shown = lines.slice(0, lines.length > 4 ? 3 : 4);
+  return (
+    <div className="w-[226px] bg-[#f5fad1] px-[15px] py-[13px] text-[14px] leading-[20px] tracking-[-0.28px] text-[#394a26]">
+      <p className="m-0 mb-[4px] font-medium">you traded points for</p>
+      {shown.map((line) => (
+        <p key={line} className="m-0 truncate">
+          {line}
+        </p>
+      ))}
+      {lines.length > shown.length && (
+        <p className="m-0">+{lines.length - shown.length} more</p>
+      )}
+    </div>
+  );
+}
+
 export function WrappedScavenger({
   earned,
   topEvents,
+  prizes,
 }: {
   earned: number;
   topEvents: TopEvent[];
+  prizes: string[];
 }) {
   const events = topEvents.slice(0, NOTES.length);
   return (
     <Views
       email={
         <WrappedFrame width={EMAIL_WIDTH} height={486} className="bg-[#ccd9e3]">
-          <div className="absolute left-[60px] top-[290px] h-[165px] overflow-hidden">
-            <Image
-              src="/wrapped/hoof-trail-left.svg"
-              alt=""
-              width={126}
-              height={259}
-            />
-          </div>
+          {/* The prizes go here instead, if there are any. */}
+          {prizes.length === 0 && (
+            <div className="absolute left-[60px] top-[290px] h-[165px] overflow-hidden">
+              <Image
+                src="/wrapped/hoof-trail-left.svg"
+                alt=""
+                width={126}
+                height={259}
+              />
+            </div>
+          )}
           <div className="absolute left-[440px] top-[300px] h-[165px] overflow-hidden">
             <Image
               src="/wrapped/hoof-trail-right.svg"
@@ -928,12 +957,18 @@ export function WrappedScavenger({
             Your points came from
           </p>
           <NoteStack x={420} y={250} spread={1} events={events} />
+          {prizes.length > 0 && (
+            <Spot x={149} y={382} rotate={-3}>
+              <PrizesNote prizes={prizes} />
+            </Spot>
+          )}
         </WrappedFrame>
       }
       portal={
         <WrappedFrame
           width={PORTAL_WIDTH}
-          height={852}
+          // Room for the prizes under the notes.
+          height={prizes.length > 0 ? 1010 : 852}
           className="bg-[#ccd9e3]"
         >
           <Image
@@ -963,6 +998,11 @@ export function WrappedScavenger({
             Your points came from
           </p>
           <NoteStack x={196.5} y={590} spread={1} events={events} />
+          {prizes.length > 0 && (
+            <Spot x={196.5} y={890} rotate={-3} scale={1.2}>
+              <PrizesNote prizes={prizes} />
+            </Spot>
+          )}
         </WrappedFrame>
       }
     />
@@ -1199,7 +1239,11 @@ export function WrappedSlides({
           />
         )}
         {topEvents.length > 0 && (
-          <WrappedScavenger earned={scavenger.earned} topEvents={topEvents} />
+          <WrappedScavenger
+            earned={scavenger.earned}
+            topEvents={topEvents}
+            prizes={scavenger.prizes}
+          />
         )}
         {view === "email" && <WrappedEmailEnd href={portalHref} {...card} />}
         {view === "email" && showAttachment && (

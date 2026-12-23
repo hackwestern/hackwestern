@@ -174,6 +174,10 @@ export function slideData({
       scans: scavenger.scans
         .filter((s) => s.itemId !== CHECK_IN_ITEM_ID)
         .map(({ name, type, points, at }) => ({ name, type, points, at })),
+      // Biggest first.
+      prizes: [...scavenger.redemptions]
+        .sort((a, b) => b.costPoints - a.costPoints)
+        .map((r) => r.name),
     },
     project: submitted && {
       name: submitted.name,
