@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { getHorse } from "~/constants/realms";
+import { getHorse, type Realm } from "~/constants/realms";
 import { hourLabel, ordinal } from "~/components/internals/wrapped-hacker-data";
 import { formatEventTime } from "~/lib/date";
 import { mostScansDay, type SlideData } from "~/lib/wrapped";
@@ -901,111 +901,112 @@ export function WrappedScavenger({
   );
 }
 
-// [center x from the middle, top, box size, rotation, colour] from Figma.
-const CONFETTI: [number, number, number, number, string][] = [
-  [242.25, 107.71, 14.223, 10.56, "#5eb7ff"],
-  [-5, 201.57, 17.165, -39.44, "#ca447c"],
-  [-216.06, 250.53, 14.223, 10.56, "#5eb7ff"],
-  [-233.63, 276.79, 17.165, -39.44, "#cf6b1a"],
-  [-254.96, 293.35, 13.319, 5.56, "#ca447c"],
-  [228.03, 117.56, 14.03, -9.44, "#cad953"],
-  [218.01, 138.03, 14.03, -9.44, "#ca447c"],
-  [190.52, 139.01, 14.223, 10.56, "#5eb7ff"],
-  [184.93, 169.43, 13.319, 5.56, "#ca447c"],
-  [154.37, 171.73, 17.165, -39.44, "#cf6b1a"],
-  [123.23, 187.7, 13.319, 5.56, "#ca447c"],
-  [101.57, 175.53, 17.165, -39.44, "#cf6b1a"],
-  [77.51, 166.32, 14.223, 10.56, "#cad953"],
-  [59.77, 181.62, 14.223, 10.56, "#5eb7ff"],
-  [32.28, 181.23, 17.165, -39.44, "#ca447c"],
-  [15.66, 192, 14.223, 10.56, "#cad953"],
-];
+// The share card's note and heading colours, picked to stand out on each
+// realm's photo.
+const SHARE_COLORS: Record<
+  Realm,
+  { note: string; ink: string; title: string }
+> = {
+  desert: { note: "#add6f7", ink: "#002f55", title: "#ffffff" },
+  mountain: { note: "#c5bbf0", ink: "#33206b", title: "#ffffff" },
+  ocean: { note: "#cad953", ink: "#2f3d12", title: "#0e4456" },
+  safari: { note: "#f0b7cd", ink: "#6b1a3e", title: "#ffffff" },
+};
+// For the few hackers who never picked a horse.
+const NO_HORSE = { note: "#add6f7", ink: "#002f55", title: "#c5bbf0" };
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="flex flex-col">
-      <p className="m-0 text-[16px] tracking-[-0.32px] text-[#28201c]">
-        {label}
-      </p>
-      <p className="m-0 text-[36px] tracking-[-0.72px] text-[#ca447c] [overflow-wrap:anywhere]">
-        {value}
-      </p>
-    </div>
-  );
-}
+const NO_PROJECT = "I was there!";
 
 type ShareProps = {
   horseId: number | null;
   project: string | null;
-  meals: number;
-  activities: number;
+  /** At most three, and only the ones above zero. */
+  stats: { label: string; value: number }[];
 };
 
-/** The shareable graphic (Figma Frame 1180, or 1181 without a project). */
-export function WrappedShareCard({
-  horseId,
-  project,
-  meals,
-  activities,
-}: ShareProps) {
+/**
+ * The shareable graphic: the hacker's horse in its realm, with their weekend
+ * on one note. 4:5, so Instagram and LinkedIn show it uncropped.
+ */
+export function WrappedShareCard({ horseId, project, stats }: ShareProps) {
   const horse = getHorse(horseId);
+  const colors = horse ? SHARE_COLORS[horse.realm] : NO_HORSE;
+  // The note grows upward, and the horse stands on it.
+  const noteHeight = stats.length > 0 ? 176 : 96;
   return (
-    <WrappedFrame
-      width={499}
-      className="flex flex-col items-start gap-[55px] bg-[#a2ae43] px-[40px] py-[64px]"
-    >
-      {CONFETTI.map(([dx, top, size, rotate, color], i) => (
-        <Spot key={i} x={249.5 + dx} y={top + size / 2} rotate={rotate}>
-          <div
-            className="size-[12.195px] opacity-50"
-            style={{ backgroundColor: color }}
-          />
-        </Spot>
-      ))}
+    <WrappedFrame width={499} height={624} className="bg-[#394a26]">
+      {horse && (
+        <Image
+          src={`/wrapped/share/${horse.realm}.webp`}
+          alt=""
+          unoptimized
+          width={1000}
+          height={1250}
+          className="absolute inset-0 h-full w-full"
+        />
+      )}
+      <p
+        className="absolute left-[32px] top-[32px] m-0 text-[42px] font-medium uppercase leading-[42px] tracking-[-0.84px]"
+        style={{ color: colors.title }}
+      >
+        My Hack Western,
+        <br />
+        Wrapped
+      </p>
 
-      <div className="relative flex items-start gap-[18px]">
-        <div className="px-[12px]">
-          <HorseSticker height={60} />
-        </div>
-        <p className="m-0 whitespace-nowrap text-[30.539px] font-medium uppercase leading-none tracking-[-0.6108px] text-[#28201c]">
-          My Hack western,
-          <br />
-          Wrapped
-        </p>
-      </div>
-
-      <div className="relative flex h-[191px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#add6f7]">
-        <div className="absolute left-1/2 top-[9px] flex -translate-x-1/2 gap-[65px]">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="size-[8.5px] bg-[#a2ae43]" />
-          ))}
-        </div>
+      <div
+        className="absolute left-0 top-[118px] flex w-full items-end justify-center"
+        style={{ bottom: noteHeight + 8 }}
+      >
         {horse ? (
           <Image
-            src={horse.asset}
+            src={horse.asset
+              .replace("/apply/realm/", "/wrapped/share/")
+              .replace(".png", ".webp")}
             alt=""
-            width={170}
-            height={170}
-            className="h-[160px] w-auto object-contain"
+            // The resizer turns it into a JPEG in the downloaded image, which
+            // puts a black box behind the horse.
+            unoptimized
+            width={808}
+            height={748}
+            className="h-auto max-h-full w-auto max-w-[410px] object-contain"
           />
         ) : (
-          <HorseSticker height={140} />
+          <HorseSticker height={300} />
         )}
       </div>
 
-      <div className="relative flex w-full flex-col gap-[36px] font-medium uppercase">
-        {project && <Stat label="my Project" value={project} />}
-        <div className="flex items-center gap-[48px] whitespace-nowrap">
-          {meals > 0 && <Stat label="Total Meals" value={meals} />}
-          {activities > 0 && (
-            <Stat label="Total Activities" value={activities} />
-          )}
-        </div>
+      <div
+        className="absolute bottom-[30px] left-[28px] flex w-[443px] flex-col justify-center gap-[12px] px-[22px] font-medium"
+        style={{
+          height: noteHeight,
+          backgroundColor: colors.note,
+          color: colors.ink,
+          transform: "rotate(-2deg)",
+        }}
+      >
+        <p
+          className="m-0 uppercase leading-[1.05] [overflow-wrap:anywhere]"
+          style={fitFont(project ?? NO_PROJECT, 399, 34, 2)}
+        >
+          {project ?? NO_PROJECT}
+        </p>
+        {stats.length > 0 && (
+          <div className="flex gap-[32px]">
+            {stats.map(({ label, value }) => (
+              <p
+                key={label}
+                className="m-0 whitespace-nowrap text-[15px] tracking-[-0.3px]"
+              >
+                <span className="block text-[38px] leading-none tracking-[-0.76px]">
+                  {value}
+                </span>
+                {label}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
-
-      <Spot x={382.85} y={344.86} rotate={-5.79}>
-        <AsciiHorseNote color="#989ad4" fontSize={5.458} padding={15} />
-      </Spot>
     </WrappedFrame>
   );
 }
@@ -1056,8 +1057,18 @@ export function shareCardProps(data: SlideData): ShareProps {
   return {
     horseId: data.profile.horseId,
     project: data.project?.name ?? null,
-    meals: count("meal"),
-    activities: count("activity"),
+    stats: [
+      { value: data.project?.mine?.commits ?? 0, word: "commit" },
+      { value: count("activity"), word: "activity", many: "activities" },
+      { value: count("workshop", "sponsor_workshop"), word: "workshop" },
+      { value: count("meal"), word: "meal" },
+    ]
+      .filter(({ value }) => value > 0)
+      .slice(0, 3)
+      .map(({ value, word, many }) => ({
+        value,
+        label: plural(value, word, many),
+      })),
   };
 }
 
@@ -1085,7 +1096,6 @@ export function WrappedSlides({
     .sort((a, b) => b[1] - a[1])
     .map(([name]) => name);
   const card = shareCardProps(data);
-  const { meals, activities } = card;
   const mostScans = mostScansDay(scans.map((s) => new Date(s.at)));
 
   return (
@@ -1108,9 +1118,9 @@ export function WrappedSlides({
                 ["activity", "workshop", "sponsor_workshop"].includes(s.type),
               )
               .map((s) => s.name)}
-            activities={activities}
+            activities={count("activity")}
             workshops={count("workshop", "sponsor_workshop")}
-            meals={meals}
+            meals={count("meal")}
           />
         )}
         {topEvents.length > 0 && (
