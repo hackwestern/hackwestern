@@ -9,6 +9,8 @@ import { DashboardPanel } from "~/components/internals/dashboard-panel";
 import { DashboardChip } from "~/components/internals/dashboard-chip";
 import { DashboardButton } from "~/components/internals/dashboard-button";
 import { ActivityCard } from "~/components/internals/activity-card";
+import { useRouter } from "next/router";
+import WrappedOverlay from "~/components/live/wrapped";
 import { ExternalLink } from "lucide-react";
 import AllScans from "~/components/live/all-scans";
 import { HackerChecklist } from "~/components/live/hacker-checklist";
@@ -30,6 +32,7 @@ const Home = ({ isOrganizer = false }: { isOrganizer?: boolean }) =>
   isOrganizer ? <AllScans /> : <HackerHome />;
 
 const HackerHome = () => {
+  const router = useRouter();
   const { data: session, status } = useSession();
   const [activeTab, setActiveTab] = useState<
     "all" | "activities" | "meals" | "redemptions"
@@ -69,6 +72,9 @@ const HackerHome = () => {
     enabled: !!session?.user?.id,
   });
   const checklist = onboarding?.eligible ? onboarding : null;
+  const { data: checkedIn } = api.wrapped.checkedIn.useQuery(undefined, {
+    enabled: !!session?.user?.id && router.query.wrapped === "1",
+  });
   const locked =
     !!checklist && !checklist.steps.find((s) => s.id === "rsvp")?.done;
 
@@ -150,6 +156,15 @@ const HackerHome = () => {
 
   return (
     <div className="flex w-full flex-col gap-6">
+      {/* Not linked from anywhere: the email has the whole Wrapped. */}
+      {checkedIn && router.query.wrapped === "1" && (
+        <WrappedOverlay
+          key={session.user.id}
+          onClose={() =>
+            void router.replace("/live", undefined, { shallow: true })
+          }
+        />
+      )}
       {checklist && !checklist.hidden && <HackerChecklist data={checklist} />}
       <div
         aria-disabled={locked || undefined}

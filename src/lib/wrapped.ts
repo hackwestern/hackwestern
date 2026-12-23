@@ -1,4 +1,6 @@
 import { type LoggedCommit } from "~/utils/github";
+import { formatEventTime } from "~/lib/date";
+import { type wrappedData } from "~/server/api/routers/wrapped";
 
 export const MISSING_FLAGS = {
   no_application: "No application",
@@ -13,6 +15,8 @@ export const MISSING_FLAGS = {
 } as const;
 
 export type MissingFlag = keyof typeof MISSING_FLAGS;
+
+export const CHECK_IN_ITEM_ID = 1;
 
 export const ITEM_TYPE_LABELS = {
   meal: "Meals",
@@ -96,6 +100,20 @@ export function commitHours(dates: string[]): {
   };
 }
 
+export function mostScansDay(
+  dates: Date[],
+): { day: string; count: number } | null {
+  const byDay = new Map<string, number>();
+  for (const d of dates) {
+    const day = formatEventTime(d, { weekday: "long" });
+    byDay.set(day, (byDay.get(day) ?? 0) + 1);
+  }
+  let best: { day: string; count: number } | null = null;
+  for (const [day, count] of byDay)
+    if (!best || count > best.count) best = { day, count };
+  return best;
+}
+
 /** The percent of `all` that is less than `value`, rounded down. */
 export function percentile(value: number, all: number[]): number {
   if (all.length === 0) return 0;
@@ -131,3 +149,53 @@ export function missingFlags(h: {
   if (h.scans === 0) flags.push("no_scans");
   return flags;
 }
+
+/**
+ * The part of a hacker's wrapped that the slides and the share card show. All
+ * a hacker's browser or the email render page gets: the rest (emails, ids,
+ * teammates, judging, cheat-check flags) is for organizers.
+ */
+export function slideData({
+  profile,
+  scavenger,
+  team,
+  github,
+}: Awaited<ReturnType<typeof wrappedData>>) {
+  const submitted = team && team.submissionStatus !== "draft" ? team : null;
+  return {
+    profile: {
+      firstName: profile.firstName,
+      signedInAt: profile.signedInAt,
+      checkInOrder: profile.checkInOrder,
+      horseId: profile.horseId,
+    },
+    scavenger: {
+      earned: scavenger.earned,
+      scans: scavenger.scans
+        .filter((s) => s.itemId !== CHECK_IN_ITEM_ID)
+        .map(({ name, type, points, at }) => ({ name, type, points, at })),
+      // Biggest first.
+      prizes: [...scavenger.redemptions]
+        .sort((a, b) => b.costPoints - a.costPoints)
+        .map((r) => r.name),
+    },
+    project: submitted && {
+      name: submitted.name,
+      tracks: submitted.tracks,
+      techStack: submitted.techStack,
+      teamCommits: github?.teamCommits ?? null,
+      // No commits matched usually means a missing or different Github
+      // username, so show nothing instead of "0 commits".
+      mine: github?.mine.length
+        ? {
+            commits: github.mine.length,
+            rank: github.myRank,
+            peakHour: github.peakHour,
+            hourHistogram: github.hourHistogram,
+          }
+        : null,
+    },
+  };
+}
+
+export type SlideData = ReturnType<typeof slideData>;

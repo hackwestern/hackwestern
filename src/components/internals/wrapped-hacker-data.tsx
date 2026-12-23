@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { api } from "~/utils/api";
 import {
+  CHECK_IN_ITEM_ID,
   ITEM_TYPE_LABELS,
   MISSING_FLAGS,
   type MissingFlag,
@@ -23,10 +24,10 @@ const ORDINAL_SUFFIX = {
   few: "rd",
   other: "th",
 } as const;
-const ordinal = (n: number) =>
+export const ordinal = (n: number) =>
   `${n}${ORDINAL_SUFFIX[ordinalRules.select(n) as keyof typeof ORDINAL_SUFFIX] ?? "th"}`;
 
-const hourLabel = (h: number) =>
+export const hourLabel = (h: number) =>
   `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "am" : "pm"}`;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -105,6 +106,7 @@ export function WrappedHacker({
   const attended = new Map<string, number>();
   let wins = 0;
   for (const s of scavenger.scans) {
+    if (s.itemId === CHECK_IN_ITEM_ID) continue;
     if (s.activityType === "win") wins++;
     else {
       const label = ITEM_TYPE_LABELS[s.type];

@@ -13,6 +13,8 @@ interface MailjetPayload {
     TextPart: string;
     ReplyTo?: { Email: string };
     Headers?: Record<string, string>;
+    Attachments?: unknown[];
+    InlinedAttachments?: unknown[];
   }[];
 }
 
@@ -175,5 +177,32 @@ describe("sendViaMailjet", () => {
     });
     await sendViaMailjet({ ...BASE, html: "<p>Hello</p>" }, CREDS);
     expect(cap.payload().Messages[0]!.TextPart).toBe("Hello");
+  });
+
+  test("sends attachments and inline images", async () => {
+    const cap = stubFetch({
+      Messages: [{ Status: "success", To: [{ Email: "user@example.com" }] }],
+    });
+    const png = { contentType: "image/png", base64: "aGk=" };
+    await sendViaMailjet(
+      {
+        ...BASE,
+        attachments: [{ ...png, filename: "card.png" }],
+        inlineImages: [{ ...png, filename: "s1.png", contentId: "s1" }],
+      },
+      CREDS,
+    );
+    const message = cap.payload().Messages[0]!;
+    expect(message.Attachments).toEqual([
+      { ContentType: "image/png", Filename: "card.png", Base64Content: "aGk=" },
+    ]);
+    expect(message.InlinedAttachments).toEqual([
+      {
+        ContentType: "image/png",
+        Filename: "s1.png",
+        ContentID: "s1",
+        Base64Content: "aGk=",
+      },
+    ]);
   });
 });

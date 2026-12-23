@@ -123,6 +123,7 @@
     "eslint-plugin-drizzle": "^0.2.3",
     "jsdom": "^24.1.0",
     "pg": "^8.11.3",
+    "playwright-core": "1.56.1",
     "postcss": "^8.4.34",
     "prettier": "^3.2.5",
     "prettier-plugin-tailwindcss": "^0.5.11",
