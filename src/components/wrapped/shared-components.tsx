@@ -188,7 +188,7 @@ function IntroNote({
 }) {
   return (
     <div
-      className="relative w-[329px] whitespace-pre-wrap bg-[#add6f7] px-[15px] pb-[25px] pt-[15px] text-[#306692]"
+      className="relative w-[329px] whitespace-pre-wrap bg-[#add6f7] px-[15px] pb-[25px] pt-[15px] text-[#1c4767]"
       style={{ fontSize, letterSpacing: fontSize * -0.02 }}
     >
       {introText(firstName)}
@@ -334,7 +334,7 @@ export function WrappedCheckIn({
   );
 }
 
-const NOTE = "h-[128.445px] w-[126.66px] overflow-hidden";
+const NOTE = "h-[128.445px] w-[126.66px] overflow-hidden font-medium";
 
 function fitFont(text: string, width: number, max: number, lines: number) {
   const fontSize = Math.min(
@@ -442,13 +442,13 @@ function ProjectSlide({
   return (
     <WrappedFrame width={l.width} height={l.height} className="bg-[#d26d97]">
       <p
-        className="absolute m-0 w-[299px] text-center text-[16px] uppercase tracking-[-0.32px] text-[#add6f7]"
+        className="absolute m-0 w-[299px] text-center text-[16px] uppercase tracking-[-0.32px] text-[#3d0c22]"
         style={{ left: titleLeft, top: l.titleTop }}
       >
         Your project
       </p>
       <p
-        className="absolute left-[30px] m-0 text-center font-medium uppercase leading-[1.1] text-[#add6f7] [overflow-wrap:anywhere]"
+        className="absolute left-[30px] m-0 text-center font-medium uppercase leading-[1.1] text-[#3d0c22] [overflow-wrap:anywhere]"
         style={{
           width: l.width - 60,
           top: l.titleTop + 21,
@@ -466,18 +466,18 @@ function ProjectSlide({
                 {mine.hourHistogram.map((n, hour) => (
                   <div
                     key={hour}
-                    className="flex-1 bg-[#d26d97]"
+                    className="flex-1 bg-[#ca447c]"
                     style={{ height: `${(100 * n) / peak}%` }}
                   />
                 ))}
               </div>
               {/* Each label starts under the bar for its hour. */}
-              <div className="grid grid-cols-4 border-0 border-t border-solid border-[#d26d97] pt-[2px] text-[7px] leading-none tracking-[-0.14px] text-[#d26d97]">
+              <div className="grid grid-cols-4 border-0 border-t border-solid border-[#ca447c] pt-[2px] text-[8px] font-medium leading-none tracking-[-0.16px] text-[#5e1536]">
                 {[0, 6, 12, 18].map((hour) => (
                   <span key={hour}>{hourLabel(hour)}</span>
                 ))}
               </div>
-              <p className="m-0 mt-[4px] text-[8px] tracking-[-0.16px] text-[#d26d97]">
+              <p className="m-0 mt-[4px] text-[9.5px] font-medium tracking-[-0.19px] text-[#5e1536]">
                 your commits by hour
               </p>
             </div>
@@ -488,7 +488,7 @@ function ProjectSlide({
       {has.tracks && (
         <Spot {...at("tracks")}>
           <div
-            className={`${NOTE} bg-[#add6f7] p-[11.89px] leading-normal text-[#485f7e]`}
+            className={`${NOTE} bg-[#add6f7] p-[11.89px] leading-normal text-[#263b54]`}
             style={tracksFont(tracks, 12.679)}
           >
             <p className="m-0">your tracks</p>
@@ -504,20 +504,24 @@ function ProjectSlide({
       {has.commits && (
         <Spot {...at("commits")}>
           <div
-            className={`${NOTE} flex flex-col bg-[#cad953] px-[12px] pt-[10px] text-[#485f7e]`}
+            className={`${NOTE} flex flex-col bg-[#cad953] px-[12px] pt-[12px] text-[#263b54]`}
           >
             {mine && (
               <>
-                <p className="m-0 whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
-                  total commits
+                <p className="m-0 whitespace-nowrap text-[12px] tracking-[-0.24px]">
+                  your commits
                 </p>
-                <p className="m-0 text-[29.125px]">{mine.commits}</p>
+                <p className="m-0 mb-[10px] mt-[3px] text-[29.125px] leading-none">
+                  {mine.commits}
+                </p>
               </>
             )}
-            <p className="m-0 mt-[4px] whitespace-nowrap text-[9.819px] tracking-[-0.1964px]">
-              total team commits
+            <p className="m-0 whitespace-nowrap text-[12px] tracking-[-0.24px]">
+              team commits
             </p>
-            <p className="m-0 text-[29.125px]">{teamCommits}</p>
+            <p className="m-0 mt-[3px] text-[29.125px] leading-none">
+              {teamCommits}
+            </p>
           </div>
         </Spot>
       )}
@@ -525,7 +529,7 @@ function ProjectSlide({
       {mine?.peakHour != null && (
         <Spot {...at("peakHour")}>
           <div
-            className={`${NOTE} flex flex-col bg-[#b6a7f5] px-[12px] pt-[14px] text-[11.631px] tracking-[-0.2326px] text-[#902954]`}
+            className={`${NOTE} flex flex-col bg-[#b6a7f5] px-[12px] pt-[14px] text-[12.5px] tracking-[-0.25px] text-[#5e1536]`}
           >
             <p className="m-0">you committed the most at</p>
             <p className="m-0 text-[39.089px] tracking-normal">
@@ -538,17 +542,13 @@ function ProjectSlide({
       {mine?.rank != null && (
         <Spot {...at("rank")}>
           <div
-            className={`${NOTE} relative bg-[#602b00] text-[11.631px] tracking-[-0.2326px] text-[#cf6b1a]`}
+            className={`${NOTE} bg-[#602b00] px-[12px] pt-[12px] text-[12.5px] tracking-[-0.25px] text-[#ffc48a]`}
           >
-            <p className="absolute left-[11.56px] right-[20.52px] top-[12.75px] m-0">
-              in your team, you ranked
-            </p>
-            <p className="absolute left-[11.56px] top-[36px] m-0 text-[39.089px] tracking-normal">
+            <p className="m-0">you ranked</p>
+            <p className="m-0 my-[7px] text-[39.089px] leading-none tracking-normal">
               #{mine.rank}
             </p>
-            <p className="absolute left-[11.56px] right-[20.52px] top-[89.75px] m-0">
-              for number of commits
-            </p>
+            <p className="m-0">on your team for commits</p>
           </div>
         </Spot>
       )}
@@ -779,9 +779,9 @@ const ASCII = "      .\n\\_____)\\_____\n/--v____ __`<\n        )/\n        '";
 // Back to front, as offsets from the stack center. The front note holds the
 // event the hacker earned most from.
 const NOTES = [
-  { dy: -66, rotate: 0, bg: "#add6f7", ink: "#306692", art: [37, 67] },
-  { dy: 3, rotate: 10.56, bg: "#cad953", ink: "#5f6f20", art: [43, 110] },
-  { dy: 66, rotate: -11.4, bg: "#dbb4c4", ink: "#d26d97", art: [35, 67] },
+  { dy: -66, rotate: 0, bg: "#add6f7", ink: "#1c4767", art: [37, 67] },
+  { dy: 3, rotate: 10.56, bg: "#cad953", ink: "#3b4710", art: [43, 110] },
+  { dy: 66, rotate: -11.4, bg: "#dbb4c4", ink: "#7a2147", art: [35, 67] },
 ];
 
 function NoteStack({
@@ -846,17 +846,17 @@ export function WrappedScavenger({
             />
           </div>
           <div className="absolute left-[24px] top-[40px] flex w-[250px] flex-col items-center text-center font-medium uppercase">
-            <p className="m-0 text-[36px] leading-[38px] tracking-[-0.72px] text-[#c75d28]">
+            <p className="m-0 text-[36px] leading-[38px] tracking-[-0.72px] text-[#a3421a]">
               U da real scavenger
             </p>
             <p className="m-0 mt-[16px] text-[72px] tracking-[-1.44px] text-[#603825]">
               {earned.toLocaleString()}
             </p>
-            <p className="m-0 text-[15px] tracking-[-0.3px] text-[#d26d97]">
+            <p className="m-0 text-[15px] tracking-[-0.3px] text-[#8a2650]">
               total {plural(earned, "point")} earned
             </p>
           </div>
-          <p className="absolute left-[300px] top-[30px] m-0 w-[240px] text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
+          <p className="absolute left-[300px] top-[30px] m-0 w-[240px] text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#8a2650]">
             Your points came from
           </p>
           <NoteStack x={420} y={250} spread={0.75} events={events} />
@@ -882,16 +882,16 @@ export function WrappedScavenger({
             height={264}
             className="absolute left-[265px] top-[580px] -scale-x-100"
           />
-          <p className="absolute left-[20px] top-[46px] m-0 w-[353px] text-center text-[40px] font-medium uppercase tracking-[-0.8px] text-[#c75d28]">
+          <p className="absolute left-[20px] top-[46px] m-0 w-[353px] text-center text-[40px] font-medium uppercase tracking-[-0.8px] text-[#a3421a]">
             U da real scavenger
           </p>
           <p className="absolute left-0 top-[165px] m-0 w-full text-center text-[100px] font-medium uppercase tracking-[-2px] text-[#603825]">
             {earned.toLocaleString()}
           </p>
-          <p className="absolute left-0 top-[295px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
+          <p className="absolute left-0 top-[295px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#8a2650]">
             total {plural(earned, "point")} earned
           </p>
-          <p className="absolute left-0 top-[360px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#d26d97]">
+          <p className="absolute left-0 top-[360px] m-0 w-full text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#8a2650]">
             Your points came from
           </p>
           <NoteStack x={196.5} y={590} spread={1} events={events} />
@@ -1035,7 +1035,7 @@ export function WrappedEmailEnd({
         <div className="w-[499px] overflow-hidden rounded-[3px]">
           <WrappedShareCard {...card} />
         </div>
-        <p className="m-0 whitespace-nowrap text-[16px] font-medium uppercase leading-[2] tracking-[-0.32px] text-[#ca447c]">
+        <p className="m-0 whitespace-nowrap text-[16px] font-medium uppercase leading-[2] tracking-[-0.32px] text-[#a12c5e]">
           Shareable image attached to email
         </p>
       </a>
