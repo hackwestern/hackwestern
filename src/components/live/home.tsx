@@ -1,6 +1,6 @@
 import Image from "next/image";
 import AddToWallet from "~/components/wallet/add-to-wallet";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import * as QRCode from "qrcode";
 import { useSession, signIn } from "next-auth/react";
 import { api } from "~/utils/api";
@@ -38,7 +38,6 @@ const HackerHome = () => {
     "all" | "activities" | "meals" | "redemptions"
   >("all");
   const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
-  const openedWrapped = useRef(false);
 
   // Fetch scan history
   const { data: scans, isLoading: scansLoading } =
@@ -74,7 +73,7 @@ const HackerHome = () => {
   });
   const checklist = onboarding?.eligible ? onboarding : null;
   const { data: checkedIn } = api.wrapped.checkedIn.useQuery(undefined, {
-    enabled: !!session?.user?.id,
+    enabled: !!session?.user?.id && router.query.wrapped === "1",
   });
   const locked =
     !!checklist && !checklist.steps.find((s) => s.id === "rsvp")?.done;
@@ -157,31 +156,13 @@ const HackerHome = () => {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      {checkedIn && (
-        <DashboardPanel className="w-full flex-col items-start justify-between gap-4 border border-dashboard-border-default sm:flex-row sm:items-center">
-          <h2 className="text-lg font-semibold leading-default text-dashboard-text-heavy">
-            Hack Western, Wrapped
-          </h2>
-          <DashboardButton
-            onClick={() => {
-              openedWrapped.current = true;
-              void router.push("/live?wrapped=1", undefined, { shallow: true });
-            }}
-          >
-            View my Wrapped
-          </DashboardButton>
-        </DashboardPanel>
-      )}
-      {/* In the URL so the email link opens it and Back closes it. */}
+      {/* Not linked from anywhere: the email has the whole Wrapped. */}
       {checkedIn && router.query.wrapped === "1" && (
         <WrappedOverlay
           key={session.user.id}
-          onClose={() => {
-            // Not another history entry, or Back would open it again.
-            if (openedWrapped.current) router.back();
-            else void router.replace("/live", undefined, { shallow: true });
-            openedWrapped.current = false;
-          }}
+          onClose={() =>
+            void router.replace("/live", undefined, { shallow: true })
+          }
         />
       )}
       {checklist && !checklist.hidden && <HackerChecklist data={checklist} />}

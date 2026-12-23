@@ -50,8 +50,6 @@ import { classifyResult } from "./send-campaign";
 
 const KIND = "wrapped";
 const SUBJECT = "Your Hack Western Wrapped";
-// Email links must be the public domain, never a preview deployment.
-const PORTAL = "https://www.hackwestern.com/live?wrapped=1";
 const DELAY_MS = 300;
 
 const argsSchema = z
@@ -238,16 +236,10 @@ async function takePictures(page: Page, userId: string) {
   return { slides, share };
 }
 
-// The same dark green as the first and last slides, so it looks like part of them.
-const buttonRow = `<tr><td align="center" bgcolor="#394a26" style="background:#394a26;padding:8px 20px 40px"><a href="${PORTAL}" style="display:inline-block;background:#c5bbf0;color:#28201c;font-family:'DM Mono',Menlo,Consolas,monospace;font-size:16px;font-weight:bold;line-height:120%;text-decoration:none;padding:14px 28px">Open and share my Wrapped</a></td></tr>`;
-
 function emailHtml(name: string | null, slideCount: number) {
   const rows = Array.from({ length: slideCount }, (_, i) => {
-    const edge = i === 0 || i === slideCount - 1;
     const img = `<img src="cid:slide-${i + 1}" width="563" alt="${i === 0 ? "Your Hack Western Wrapped" : ""}" style="display:block;width:100%;max-width:563px;height:auto;border:0" />`;
-    // The first and last slides open the portal, with a button under each.
-    const cell = edge ? `<a href="${PORTAL}">${img}</a>` : img;
-    return `<tr><td style="padding:0">${cell}</td></tr>${edge ? buttonRow : ""}`;
+    return `<tr><td style="padding:0">${img}</td></tr>`;
   }).join("");
   return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f4f4">
 <div style="display:none">${name ? `${escapeHtml(name)}, your` : "Your"} Hack Western Wrapped is here.</div>
@@ -257,7 +249,7 @@ function emailHtml(name: string | null, slideCount: number) {
 }
 
 const emailText = (name: string | null) =>
-  `Hi ${name ?? "there"},\n\nYour Hack Western Wrapped is here: ${PORTAL}\n\nThe Hack Western Team`;
+  `Hi ${name ?? "there"},\n\nYour Hack Western Wrapped is here. Turn on images to see it, or open the attached picture. It's made for sharing.\n\nThe Hack Western Team`;
 
 const png = (filename: string, buf: Buffer): EmailFile => ({
   filename,
