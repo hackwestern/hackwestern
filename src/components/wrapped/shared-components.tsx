@@ -3,7 +3,6 @@ import Image from "next/image";
 import {
   createContext,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -597,27 +596,50 @@ export function WrappedProject(props: ProjectProps) {
   );
 }
 
+/**
+ * The first events, up to five, that fit in the space. DM Mono's letters are
+ * all the same width, so this can be worked out without measuring the page.
+ */
+export function eventsThatFit(
+  names: string[],
+  width: number,
+  maxHeight: number,
+) {
+  // 16px letters are 9.28px apart, after a 27px number.
+  const perLine = Math.floor((width - 27) / 9.28);
+  const linesOf = (name: string) => {
+    let [lines, used] = [1, 0];
+    for (const word of name.split(" ")) {
+      if (used > 0 && used + 1 + word.length > perLine) {
+        lines++;
+        used = word.length;
+      } else used += (used > 0 ? 1 : 0) + word.length;
+    }
+    return Math.min(lines, 2);
+  };
+  let height = 32 - 4;
+  const fits = names.slice(0, 5).findIndex((name) => {
+    height += 4 + 24 * linesOf(name);
+    return height > maxHeight;
+  });
+  return names.slice(0, fits === -1 ? 5 : fits);
+}
+
 function AttendedEvents({
   names,
+  width,
   maxHeight,
 }: {
   names: string[];
+  width: number;
   maxHeight: number;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(5);
-  const key = names.join("\n");
-  useEffect(() => setShown(5), [key, maxHeight]);
-  useLayoutEffect(() => {
-    if (shown > 1 && (ref.current?.offsetHeight ?? 0) > maxHeight)
-      setShown(shown - 1);
-  }, [shown, maxHeight]);
   if (names.length === 0) return null;
   return (
-    <div ref={ref}>
+    <div>
       <p className="m-0 font-medium">You attended</p>
       <ol className="m-0 mt-[8px] flex list-none flex-col gap-[4px] p-0">
-        {names.slice(0, shown).map((name, i) => (
+        {eventsThatFit(names, width, maxHeight).map((name, i) => (
           <li key={i} className="flex gap-[8px]">
             <span className="w-[19px] shrink-0">#{i + 1}</span>
             <span className="line-clamp-2 min-w-0 break-words">{name}</span>
@@ -757,6 +779,7 @@ function ActivitiesSlide({
       >
         <AttendedEvents
           names={attended}
+          width={l.attended[2]}
           maxHeight={l.line - l.attended[1] - 12}
         />
       </div>
@@ -844,7 +867,9 @@ function NoteStack({
           style={{ backgroundColor: note.bg, color: note.ink }}
         >
           {/* Only one line shows on the notes behind the front one. */}
-          <p className={`m-0 ${front ? "line-clamp-3" : "line-clamp-1"}`}>
+          <p
+            className={`m-0 ${front ? "line-clamp-3" : "line-clamp-1 text-[14px]"}`}
+          >
             {front ? event.name : event.name.replace(/^.+ Workshop: /, "")}
           </p>
           <p className="absolute bottom-[15px] left-[15px] m-0">
