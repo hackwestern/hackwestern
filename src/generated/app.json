@@ -519,6 +519,14 @@
       "serverGuards": [
         "disabledRedirect"
       ]
+    },
+    {
+      "auth": "none-detected",
+      "dynamic": false,
+      "file": "src/pages/wrapped-render.tsx",
+      "hasGetServerSideProps": false,
+      "route": "/wrapped-render",
+      "serverGuards": []
     }
   ],
   "rest": [
@@ -33100,6 +33108,29 @@
       "type": "mutation"
     },
     {
+      "auth": "protected",
+      "errors": [
+        {
+          "code": "UNAUTHORIZED",
+          "httpStatus": 401,
+          "source": "auth middleware"
+        },
+        {
+          "code": "INTERNAL_SERVER_ERROR",
+          "httpStatus": 500,
+          "source": "unhandled"
+        }
+      ],
+      "http": "GET /api/trpc/wrapped.checkedIn?input=<superjson>",
+      "input": null,
+      "output": {
+        "type": "boolean"
+      },
+      "path": "wrapped.checkedIn",
+      "source": "src/server/api/routers/wrapped.ts",
+      "type": "query"
+    },
+    {
       "auth": "organizer",
       "errors": [
         {
@@ -33117,11 +33148,6 @@
           "code": "BAD_REQUEST",
           "httpStatus": 400,
           "source": "input validation (data.zodError populated)"
-        },
-        {
-          "code": "NOT_FOUND",
-          "httpStatus": 404,
-          "source": "handler"
         },
         {
           "code": "INTERNAL_SERVER_ERROR",
@@ -33151,6 +33177,9 @@
               },
               "profile": {
                 "properties": {
+                  "checkInOrder": {
+                    "type": "number"
+                  },
                   "devpostLink": {
                     "anyOf": [
                       {
@@ -33163,6 +33192,16 @@
                   },
                   "email": {
                     "type": "string"
+                  },
+                  "firstName": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   },
                   "githubLink": {
                     "anyOf": [
@@ -33191,6 +33230,16 @@
                       },
                       {
                         "type": "string"
+                      }
+                    ]
+                  },
+                  "horseId": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
                       }
                     ]
                   },
@@ -33273,16 +33322,9 @@
                     ]
                   },
                   "signedInAt": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "format": "date-time",
-                        "type": "string",
-                        "x-superjson": "Date"
-                      }
-                    ]
+                    "format": "date-time",
+                    "type": "string",
+                    "x-superjson": "Date"
                   },
                   "yearOfStudy": {
                     "anyOf": [
@@ -33316,9 +33358,12 @@
                 "required": [
                   "id",
                   "name",
+                  "firstName",
                   "email",
                   "hackerId",
                   "signedInAt",
+                  "checkInOrder",
+                  "horseId",
                   "school",
                   "yearOfStudy",
                   "major",
@@ -33515,6 +33560,16 @@
                         },
                         "type": "array"
                       },
+                      "myRank": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
                       "nightOwlCommits": {
                         "type": "number"
                       },
@@ -33553,7 +33608,8 @@
                       "peakHour",
                       "teamCommits",
                       "branches",
-                      "contributors"
+                      "contributors",
+                      "myRank"
                     ],
                     "type": "object"
                   }
@@ -33561,6 +33617,9 @@
               },
               "profile": {
                 "properties": {
+                  "checkInOrder": {
+                    "type": "number"
+                  },
                   "devpostLink": {
                     "anyOf": [
                       {
@@ -33573,6 +33632,16 @@
                   },
                   "email": {
                     "type": "string"
+                  },
+                  "firstName": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   },
                   "githubLink": {
                     "anyOf": [
@@ -33601,6 +33670,16 @@
                       },
                       {
                         "type": "string"
+                      }
+                    ]
+                  },
+                  "horseId": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
                       }
                     ]
                   },
@@ -33683,16 +33762,9 @@
                     ]
                   },
                   "signedInAt": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "format": "date-time",
-                        "type": "string",
-                        "x-superjson": "Date"
-                      }
-                    ]
+                    "format": "date-time",
+                    "type": "string",
+                    "x-superjson": "Date"
                   },
                   "yearOfStudy": {
                     "anyOf": [
@@ -33726,9 +33798,12 @@
                 "required": [
                   "id",
                   "name",
+                  "firstName",
                   "email",
                   "hackerId",
                   "signedInAt",
+                  "checkInOrder",
+                  "horseId",
                   "school",
                   "yearOfStudy",
                   "major",
@@ -34162,6 +34237,219 @@
         "type": "array"
       },
       "path": "wrapped.hackers",
+      "source": "src/server/api/routers/wrapped.ts",
+      "type": "query"
+    },
+    {
+      "auth": "protected",
+      "errors": [
+        {
+          "code": "UNAUTHORIZED",
+          "httpStatus": 401,
+          "source": "auth middleware"
+        },
+        {
+          "code": "INTERNAL_SERVER_ERROR",
+          "httpStatus": 500,
+          "source": "unhandled"
+        }
+      ],
+      "http": "GET /api/trpc/wrapped.mine?input=<superjson>",
+      "input": null,
+      "output": {
+        "properties": {
+          "profile": {
+            "properties": {
+              "checkInOrder": {
+                "type": "number"
+              },
+              "firstName": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "horseId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "signedInAt": {
+                "format": "date-time",
+                "type": "string",
+                "x-superjson": "Date"
+              }
+            },
+            "required": [
+              "firstName",
+              "signedInAt",
+              "checkInOrder",
+              "horseId"
+            ],
+            "type": "object"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "properties": {
+                  "mine": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "properties": {
+                          "commits": {
+                            "type": "number"
+                          },
+                          "hourHistogram": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "peakHour": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "rank": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "commits",
+                          "rank",
+                          "peakHour",
+                          "hourHistogram"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "teamCommits": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "techStack": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "tracks": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name",
+                  "tracks",
+                  "techStack",
+                  "teamCommits",
+                  "mine"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "scavenger": {
+            "properties": {
+              "earned": {
+                "type": "number"
+              },
+              "prizes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scans": {
+                "items": {
+                  "properties": {
+                    "at": {
+                      "format": "date-time",
+                      "type": "string",
+                      "x-superjson": "Date"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "points": {
+                      "type": "number"
+                    },
+                    "type": {
+                      "enum": [
+                        "meal",
+                        "workshop",
+                        "sponsor_workshop",
+                        "activity",
+                        "bonus"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "points",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "earned",
+              "scans",
+              "prizes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "profile",
+          "scavenger",
+          "project"
+        ],
+        "type": "object"
+      },
+      "path": "wrapped.mine",
       "source": "src/server/api/routers/wrapped.ts",
       "type": "query"
     }
