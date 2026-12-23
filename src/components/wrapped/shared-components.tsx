@@ -920,8 +920,8 @@ const NO_PROJECT = "I was there!";
 type ShareProps = {
   horseId: number | null;
   project: string | null;
-  /** At most three, and only the ones above zero. */
-  stats: { label: string; value: number }[];
+  /** At most three. */
+  stats: { label: string; value: string }[];
 };
 
 /**
@@ -931,8 +931,6 @@ type ShareProps = {
 export function WrappedShareCard({ horseId, project, stats }: ShareProps) {
   const horse = getHorse(horseId);
   const colors = horse ? SHARE_COLORS[horse.realm] : NO_HORSE;
-  // The note grows upward, and the horse stands on it.
-  const noteHeight = stats.length > 0 ? 176 : 96;
   return (
     <WrappedFrame width={499} height={624} className="bg-[#394a26]">
       {horse && (
@@ -956,7 +954,7 @@ export function WrappedShareCard({ horseId, project, stats }: ShareProps) {
 
       <div
         className="absolute left-0 top-[118px] flex w-full items-end justify-center"
-        style={{ bottom: noteHeight + 8 }}
+        style={{ bottom: 184 }}
       >
         {horse ? (
           <Image
@@ -979,7 +977,7 @@ export function WrappedShareCard({ horseId, project, stats }: ShareProps) {
       <div
         className="absolute bottom-[30px] left-[28px] flex w-[443px] flex-col justify-center gap-[12px] px-[22px] font-medium"
         style={{
-          height: noteHeight,
+          height: 176,
           backgroundColor: colors.note,
           color: colors.ink,
           transform: "rotate(-2deg)",
@@ -991,21 +989,19 @@ export function WrappedShareCard({ horseId, project, stats }: ShareProps) {
         >
           {project ?? NO_PROJECT}
         </p>
-        {stats.length > 0 && (
-          <div className="flex gap-[32px]">
-            {stats.map(({ label, value }) => (
-              <p
-                key={label}
-                className="m-0 whitespace-nowrap text-[15px] tracking-[-0.3px]"
-              >
-                <span className="block text-[38px] leading-none tracking-[-0.76px]">
-                  {value}
-                </span>
-                {label}
-              </p>
-            ))}
-          </div>
-        )}
+        <div className="flex gap-[32px]">
+          {stats.map(({ label, value }) => (
+            <p
+              key={label}
+              className="m-0 whitespace-nowrap text-[15px] tracking-[-0.3px]"
+            >
+              <span className="block text-[38px] leading-none tracking-[-0.76px]">
+                {value}
+              </span>
+              {label}
+            </p>
+          ))}
+        </div>
       </div>
     </WrappedFrame>
   );
@@ -1053,22 +1049,33 @@ function scavengerEvents(data: SlideData) {
 }
 
 export function shareCardProps(data: SlideData): ShareProps {
+  const { profile, project } = data;
   const { count } = scavengerEvents(data);
+  const counted = (n: number, word: string, many?: string) =>
+    n > 0 && { value: String(n), label: plural(n, word, many) };
+  const peakHour = project?.mine?.peakHour;
   return {
-    horseId: data.profile.horseId,
-    project: data.project?.name ?? null,
+    horseId: profile.horseId,
+    project: project?.name ?? null,
+    // Best first. Everyone has the last two, so no card is empty.
     stats: [
-      { value: data.project?.mine?.commits ?? 0, word: "commit" },
-      { value: count("activity"), word: "activity", many: "activities" },
-      { value: count("workshop", "sponsor_workshop"), word: "workshop" },
-      { value: count("meal"), word: "meal" },
+      counted(project?.mine?.commits ?? 0, "commit"),
+      peakHour != null && { value: hourLabel(peakHour), label: "busiest hour" },
+      counted(count("activity"), "activity", "activities"),
+      counted(count("workshop", "sponsor_workshop"), "workshop"),
+      counted(count("meal"), "meal"),
+      counted(project?.teamCommits ?? 0, "team commit"),
+      profile.checkInOrder != null && {
+        value: ordinal(profile.checkInOrder),
+        label: "to check in",
+      },
+      profile.signedInAt && {
+        value: eventTime(new Date(profile.signedInAt)),
+        label: "checked in",
+      },
     ]
-      .filter(({ value }) => value > 0)
-      .slice(0, 3)
-      .map(({ value, word, many }) => ({
-        value,
-        label: plural(value, word, many),
-      })),
+      .filter((stat) => !!stat)
+      .slice(0, 3),
   };
 }
 
