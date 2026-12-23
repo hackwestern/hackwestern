@@ -471,6 +471,12 @@ function ProjectSlide({
                   />
                 ))}
               </div>
+              {/* Each label starts under the bar for its hour. */}
+              <div className="grid grid-cols-4 border-0 border-t border-solid border-[#d26d97] pt-[2px] text-[7px] leading-none tracking-[-0.14px] text-[#d26d97]">
+                {[0, 6, 12, 18].map((hour) => (
+                  <span key={hour}>{hourLabel(hour)}</span>
+                ))}
+              </div>
               <p className="m-0 mt-[4px] text-[8px] tracking-[-0.16px] text-[#d26d97]">
                 your commits by hour
               </p>
