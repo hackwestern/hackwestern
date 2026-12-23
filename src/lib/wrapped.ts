@@ -178,6 +178,7 @@ export function slideData({
     project: submitted && {
       name: submitted.name,
       tracks: submitted.tracks,
+      techStack: submitted.techStack,
       teamCommits: github?.teamCommits ?? null,
       // No commits matched usually means a missing or different Github
       // username, so show nothing instead of "0 commits".

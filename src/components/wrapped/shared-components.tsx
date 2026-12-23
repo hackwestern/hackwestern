@@ -100,6 +100,7 @@ export function Spot({
   x,
   y,
   rotate = 0,
+  scale = 1,
   className = "",
   style,
   children,
@@ -107,6 +108,7 @@ export function Spot({
   x: number;
   y: number;
   rotate?: number;
+  scale?: number;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -117,7 +119,7 @@ export function Spot({
       style={{
         left: x,
         top: y,
-        transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
+        transform: `translate(-50%, -50%) rotate(${rotate}deg) scale(${scale})`,
         ...style,
       }}
     >
@@ -373,6 +375,7 @@ const ROTATE = {
   rank: 6.77,
   peakHour: 12.02,
   histogram: -12.96,
+  techStack: 4.5,
 };
 
 const PROJECT_LAYOUT: Record<
@@ -396,21 +399,28 @@ const PROJECT_LAYOUT: Record<
   },
 };
 
-/** Note centers for however many notes are shown: even rows, no gaps. */
-function noteSpots(count: number, width: number): [x: number, y: number][] {
+/**
+ * Note centers for however many notes are shown: even rows, no gaps. A few
+ * notes are drawn bigger, so the slide never looks empty.
+ */
+function noteSpots(count: number, width: number) {
   const email = width === EMAIL_WIDTH;
-  const perRow = email && count !== 4 ? 3 : 2;
-  const [gapX, gapY] = email ? [175, 155] : [173, 180];
+  const scale = [1, 1.9, email ? 1.5 : 1.7, 1.2][count] ?? 1;
+  const perRow = email ? (count === 4 ? 2 : 3) : count < 3 ? 1 : 2;
+  const [gapX, gapY] = email
+    ? [count === 2 ? 240 : 175, 155]
+    : [173, count === 2 ? 275 : 180];
   const rows = Math.ceil(count / perRow);
   const middle = email ? 295 : 440;
-  return Array.from({ length: count }, (_, i) => {
+  const spots = Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / perRow);
     const inRow = Math.min(perRow, count - row * perRow);
     return [
       width / 2 + ((i % perRow) - (inRow - 1) / 2) * gapX,
       middle + (row - (rows - 1) / 2) * gapY,
-    ];
+    ] as const;
   });
+  return { spots, scale };
 }
 
 type ProjectProps = NonNullable<SlideData["project"]>;
@@ -419,6 +429,7 @@ function ProjectSlide({
   layout: l,
   name,
   tracks,
+  techStack,
   teamCommits,
   mine,
 }: ProjectProps & { layout: (typeof PROJECT_LAYOUT)["email"] }) {
@@ -430,13 +441,15 @@ function ProjectSlide({
     commits: teamCommits !== null,
     peakHour: mine?.peakHour != null,
     histogram: mine !== null,
+    // Every Devpost project lists these, so no slide is empty.
+    techStack: techStack.length > 0,
   };
   type Note = keyof typeof has;
   const shown = (Object.keys(has) as Note[]).filter((n) => has[n]);
-  const spots = noteSpots(shown.length, l.width);
+  const { spots, scale } = noteSpots(shown.length, l.width);
   const at = (note: Note) => {
     const [x, y] = spots[shown.indexOf(note)] ?? [0, 0];
-    return { x, y, rotate: ROTATE[note] };
+    return { x, y, rotate: ROTATE[note], scale };
   };
   const titleLeft = (l.width - 299) / 2;
   return (
@@ -481,6 +494,25 @@ function ProjectSlide({
                 your commits by hour
               </p>
             </div>
+          </div>
+        </Spot>
+      )}
+
+      {has.techStack && (
+        <Spot {...at("techStack")}>
+          <div
+            className={`${NOTE} flex flex-col bg-[#f5fad1] px-[12px] pt-[12px] text-[12px] leading-[17px] tracking-[-0.24px] text-[#394a26]`}
+          >
+            <p className="m-0 mb-[4px]">built with</p>
+            {/* Five lines fit: everything, or four and how many are left. */}
+            {techStack.slice(0, techStack.length > 5 ? 4 : 5).map((t) => (
+              <p key={t} className="m-0 truncate">
+                {t}
+              </p>
+            ))}
+            {techStack.length > 5 && (
+              <p className="m-0">+{techStack.length - 4} more</p>
+            )}
           </div>
         </Spot>
       )}
@@ -774,14 +806,14 @@ export function WrappedActivities(props: ActivitiesProps) {
   );
 }
 
-const ASCII = "      .\n\\_____)\\_____\n/--v____ __`<\n        )/\n        '";
+type TopEvent = { name: string; points: number };
 
 // Back to front, as offsets from the stack center. The front note holds the
 // event the hacker earned most from.
 const NOTES = [
-  { dy: -66, rotate: 0, bg: "#add6f7", ink: "#1c4767", art: [37, 67] },
-  { dy: 3, rotate: 10.56, bg: "#cad953", ink: "#3b4710", art: [43, 110] },
-  { dy: 66, rotate: -11.4, bg: "#dbb4c4", ink: "#7a2147", art: [35, 67] },
+  { dy: -66, rotate: 0, bg: "#add6f7", ink: "#1c4767" },
+  { dy: 0, rotate: 5, bg: "#cad953", ink: "#3b4710" },
+  { dy: 66, rotate: -6, bg: "#dbb4c4", ink: "#7a2147" },
 ];
 
 function NoteStack({
@@ -793,27 +825,38 @@ function NoteStack({
   x: number;
   y: number;
   spread: number;
-  events: string[];
+  events: TopEvent[];
 }) {
-  return NOTES.map((note, i) => ({ note, i }))
-    .slice(NOTES.length - events.length)
-    .map(({ note, i }) => (
-      <Spot key={i} x={x} y={y + note.dy * spread} rotate={note.rotate}>
+  // Back to front, so the event with the most points ends up on top.
+  const backToFront = [...events].reverse();
+  return NOTES.slice(NOTES.length - events.length).map((note, i) => {
+    const event = backToFront[i]!;
+    const front = i === events.length - 1;
+    return (
+      <Spot
+        key={event.name}
+        x={x}
+        y={y + note.dy * spread}
+        rotate={note.rotate}
+      >
         <div
           className="relative h-[208px] w-[205.109px] overflow-hidden p-[15px] text-[16px] tracking-[-0.32px]"
           style={{ backgroundColor: note.bg, color: note.ink }}
         >
-          {/* Two lines at most, or it runs into the drawing. */}
-          <p className="m-0 line-clamp-2">{events[NOTES.length - 1 - i]}</p>
-          <pre
-            className="absolute m-0 font-[inherit] leading-normal"
-            style={{ left: note.art[0], top: note.art[1] }}
-          >
-            {ASCII}
-          </pre>
+          {/* Only one line shows on the notes behind the front one. */}
+          <p className={`m-0 ${front ? "line-clamp-3" : "line-clamp-1"}`}>
+            {front ? event.name : event.name.replace(/^.+ Workshop: /, "")}
+          </p>
+          <p className="absolute bottom-[15px] left-[15px] m-0">
+            <span className="block text-[64px] font-medium leading-none tracking-[-1.28px]">
+              {event.points}
+            </span>
+            {plural(event.points, "point")}
+          </p>
         </div>
       </Spot>
-    ));
+    );
+  });
 }
 
 export function WrappedScavenger({
@@ -821,7 +864,7 @@ export function WrappedScavenger({
   topEvents,
 }: {
   earned: number;
-  topEvents: string[];
+  topEvents: TopEvent[];
 }) {
   const events = topEvents.slice(0, NOTES.length);
   return (
@@ -859,7 +902,7 @@ export function WrappedScavenger({
           <p className="absolute left-[300px] top-[30px] m-0 w-[240px] text-center text-[15px] font-medium uppercase tracking-[-0.3px] text-[#8a2650]">
             Your points came from
           </p>
-          <NoteStack x={420} y={250} spread={0.75} events={events} />
+          <NoteStack x={420} y={250} spread={1} events={events} />
         </WrappedFrame>
       }
       portal={
@@ -909,7 +952,7 @@ const SHARE_COLORS: Record<
 > = {
   desert: { note: "#add6f7", ink: "#002f55", title: "#ffffff" },
   mountain: { note: "#c5bbf0", ink: "#33206b", title: "#ffffff" },
-  ocean: { note: "#cad953", ink: "#2f3d12", title: "#0e4456" },
+  ocean: { note: "#cad953", ink: "#2f3d12", title: "#062c3a" },
   safari: { note: "#f0b7cd", ink: "#6b1a3e", title: "#ffffff" },
 };
 // For the few hackers who never picked a horse.
@@ -989,7 +1032,7 @@ export function WrappedShareCard({ horseId, project, stats }: ShareProps) {
         >
           {project ?? NO_PROJECT}
         </p>
-        <div className="flex gap-[32px]">
+        <div className="flex gap-[26px]">
           {stats.map(({ label, value }) => (
             <p
               key={label}
@@ -1101,7 +1144,7 @@ export function WrappedSlides({
   const topEvents = [...pointsByEvent]
     .filter(([, points]) => points > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([name]) => name);
+    .map(([name, points]) => ({ name, points }));
   const card = shareCardProps(data);
   const mostScans = mostScansDay(scans.map((s) => new Date(s.at)));
 

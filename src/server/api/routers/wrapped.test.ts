@@ -215,6 +215,7 @@ describe("wrapped router", () => {
       "mine",
       "name",
       "teamCommits",
+      "techStack",
       "tracks",
     ]);
     expect(mine.project).toMatchObject({
